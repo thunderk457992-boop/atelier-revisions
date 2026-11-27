@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.5
+// @version      1.2.6
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -585,6 +585,8 @@
   let capturing = false;
   let photo = null;
   let photoAttached = false;
+  let attachmentCheck = null;
+  let lastAttachmentTransfer = null;
   let photoURL = null;
   let calibrationSample = null;
   let layoutPending = false;
@@ -1184,6 +1186,7 @@
     get('camera-capture').hidden = Boolean(photo);
     get('camera-capture').disabled = !stream || capturing || cameraVideo.paused || cameraVideo.readyState < 2;
     get('camera-attach').hidden = !photo;
+    get('camera-attach').disabled = Boolean(attachmentCheck);
     get('camera-save').hidden = !photo;
     get('chat-photo-save').hidden = !photo;
   }
@@ -1199,6 +1202,10 @@
   }
 
   function discardPhoto() {
+    if (photo) showMessage('chat-photo-status', '');
+    attachmentCheck?.abort();
+    attachmentCheck = null;
+    lastAttachmentTransfer = null;
     photo = null;
     photoAttached = false;
     if (photoURL) URL.revokeObjectURL(photoURL);
@@ -1381,12 +1388,10 @@
     }
   }
 
-  function composerPhotoInput(file) {
-    const frameDocument = chatFrame?.contentDocument;
-    if (!frameDocument) return null;
-
-    const mobilePhotos = frameDocument.querySelector('input[type="file"][data-octane-native-image-picker-source="photos"]');
-    const known = frameDocument.querySelectorAll([
+  function composerPhotoInput(doc, composer, file) {
+    const mobilePickers = ['photos', 'files'].map(source =>
+      doc.querySelector(`input[type="file"][data-octane-native-image-picker-source="${source}"]`));
+    const known = doc.querySelectorAll([
       'input[type="file"]#upload-photos',
       'input[type="file"]#upload-files',
       'input[type="file"]#upload-file',
@@ -1394,45 +1399,178 @@
       'input[type="file"]#file-upload',
       'input[type="file"][data-testid="file-upload-input"]',
     ].join(','));
-    const composer = frameDocument.querySelector(composerSelector);
-    const form = composer?.closest('form');
+    const form = composer.closest('form');
     const nearby = form?.querySelectorAll('input[type="file"]') ?? [];
     const name = file.name.toLowerCase();
-    return [mobilePhotos, ...known, ...nearby].find(input => {
-      if (!input || input.matches(':disabled, [webkitdirectory], [capture]')) return false;
+    const type = file.type.toLowerCase();
+    return [...mobilePickers, ...known, ...nearby].find(input => {
+      if (!input || input.matches(':disabled, [aria-disabled="true"], [webkitdirectory], [capture]')) return false;
       const filters = input.accept.toLowerCase().split(',').map(token => token.trim()).filter(Boolean);
-      return !filters.length || filters.some(filter => filter === file.type.toLowerCase() ||
-        (filter === 'image/*' && file.type.startsWith('image/')) ||
+      return !filters.length || filters.some(filter => filter === type || filter === '*/*' ||
+        (filter === 'image/*' && type.startsWith('image/')) ||
         (filter.startsWith('.') && name.endsWith(filter)));
     });
   }
 
-  function attachPhoto() {
-    if (!photo) return;
-    if (photo.size > 20_000_000) {
+  function offerPhotoToComposer(doc, composer, file) {
+    const frameWindow = doc.defaultView;
+    let transfer;
+    try {
+      transfer = new frameWindow.DataTransfer();
+      transfer.items.add(file);
+    } catch {
+      return false;
+    }
+
+    const input = composerPhotoInput(doc, composer, file);
+    if (input) {
+      try {
+        input.files = transfer.files;
+        const picked = input.files[0];
+        if (input.files.length !== 1 || picked.name !== file.name || picked.size !== file.size) fail('Fichier indisponible.');
+      } catch {
+        // Safari peut interdire l’affectation au sélecteur. Essayer le dépôt pris en charge par le compositeur.
+        return dropPhotoOnComposer(composer, frameWindow, transfer);
+      }
+      input.dispatchEvent(new frameWindow.Event('input', {bubbles: true, composed: true}));
+      input.dispatchEvent(new frameWindow.Event('change', {bubbles: true}));
+      return true;
+    }
+
+    return dropPhotoOnComposer(composer, frameWindow, transfer);
+  }
+
+  function dropPhotoOnComposer(composer, frameWindow, transfer) {
+    try {
+      const drop = new frameWindow.DragEvent('drop', {
+        dataTransfer: transfer, bubbles: true, cancelable: true, composed: true,
+      });
+      if (drop.dataTransfer?.files.length !== 1) return false;
+      composer.dispatchEvent(drop);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function visiblePhotoPreviews(composer, name) {
+    const root = composer.closest('form') ??
+      composer.closest('[data-testid="composer"], [data-mobile-composer]') ?? composer.parentElement;
+    const candidates = root.querySelectorAll([
+      'img[alt]', '[data-file-name]', '[data-filename]',
+      '[data-testid*="attachment" i]', '[data-mobile-composer-attachment]',
+      'button[aria-label]', 'button[title]', '[title]',
+    ].join(','));
+    return [...candidates].filter(node => {
+      const rect = node.getBoundingClientRect();
+      const view = node.ownerDocument.defaultView;
+      if (node.matches('input, textarea, [contenteditable]') ||
+          node.closest('[hidden], [aria-hidden="true"], [role="alert"], [role="status"], [data-state="error"]') ||
+          !rect.width || !rect.height || rect.bottom <= 0 || rect.top >= view.innerHeight ||
+          rect.right <= 0 || rect.left >= view.innerWidth || view.getComputedStyle(node).visibility !== 'visible') return false;
+      const labels = ['alt', 'data-file-name', 'data-filename', 'aria-label', 'title']
+        .map(attribute => node.getAttribute(attribute)?.trim());
+      if (labels.includes(name)) return true;
+      const action = node.getAttribute('aria-label') ?? '';
+      if (/^(?:remove|delete|supprimer|retirer)\b/iu.test(action) && action.includes(name)) return true;
+      return node.matches('[data-testid*="attachment" i], [data-mobile-composer-attachment]') &&
+        node.textContent.trim() === name;
+    });
+  }
+
+  function waitForPhotoPreview(doc, url, name, before, signal) {
+    return new Promise(resolve => {
+      function finish(found) {
+        observer.disconnect();
+        window.clearTimeout(timeout);
+        signal.removeEventListener('abort', cancel);
+        doc.removeEventListener('load', inspect, true);
+        resolve(found);
+      }
+      function cancel() { finish(false); }
+      function inspect() {
+        if (signal.aborted || chatFrame?.contentDocument !== doc || currentChatURL() !== url) {
+          cancel();
+          return;
+        }
+        const composer = doc.querySelector(composerSelector);
+        if (!composer) return;
+        const previews = visiblePhotoPreviews(composer, name);
+        if (previews.length <= before.size) return;
+        if (previews.some(node => {
+          if (before.has(node) || node.closest('[aria-busy="true"], [data-state="loading"], [data-state="uploading"]')) return false;
+          const attachment = node.closest('[data-testid*="attachment" i], [data-mobile-composer-attachment]');
+          if (attachment?.querySelector('[role="progressbar"], [aria-busy="true"]')) return false;
+          const image = node.matches('img') ? node : attachment?.querySelector('img');
+          return !image || (image.complete && image.naturalWidth > 0);
+        })) finish(true);
+      }
+      const observer = new MutationObserver(inspect);
+      const timeout = window.setTimeout(cancel, 12000);
+      observer.observe(doc.documentElement, {subtree: true, childList: true, characterData: true, attributes: true});
+      signal.addEventListener('abort', cancel, {once: true});
+      doc.addEventListener('load', inspect, true);
+      inspect();
+    });
+  }
+
+  function showAttachmentFallback(message) {
+    showMessage('chat-photo-status', `${message} Menu → Enregistrer la photo, puis + → Ajouter des photos et des fichiers.`);
+  }
+
+  async function attachPhoto() {
+    const file = photo;
+    if (!file || attachmentCheck) return;
+    if (file.size > 20_000_000) {
       showMessage('camera-status', 'La photo dépasse la limite de 20 Mo. Vous pouvez enregistrer le fichier original.');
       return;
     }
-    if (/\.hei[cf]$/iu.test(photo.name) || /heic|heif/iu.test(photo.type)) {
+    if (/\.hei[cf]$/iu.test(file.name) || /heic|heif/iu.test(file.type)) {
       showMessage('camera-status', 'ChatGPT peut refuser le format HEIC. Enregistrez l’original ou reprenez la photo avec la capture intégrée en JPEG.');
       return;
     }
+
+    const check = new AbortController();
+    attachmentCheck = check;
+    selectMode('chat');
+    updateCameraControls();
+    showMessage('chat-photo-status', 'Vérification de la vignette dans le brouillon…');
+
     try {
-      const input = composerPhotoInput(photo);
-      if (!input) fail('Sélecteur introuvable.');
-      const frameWindow = input.ownerDocument.defaultView;
-      const transfer = new frameWindow.DataTransfer();
-      transfer.items.add(photo);
-      input.files = transfer.files;
-      if (input.files.length !== 1 || input.files[0].size !== photo.size) fail('Fichier indisponible.');
-      selectMode('chat');
-      input.dispatchEvent(new frameWindow.Event('input', {bubbles: true, composed: true}));
-      input.dispatchEvent(new frameWindow.Event('change', {bubbles: true}));
-      photoAttached = true;
-      showMessage('chat-photo-status', 'Photo remise au sélecteur de ChatGPT. Vérifiez qu’elle apparaît dans le brouillon avant d’envoyer.');
+      const doc = chatFrame?.contentDocument;
+      const url = currentChatURL();
+      const composer = doc?.querySelector(composerSelector);
+      if (!url || !composer) {
+        showAttachmentFallback('Zone de saisie ChatGPT indisponible.');
+        return;
+      }
+
+      // Une nouvelle tentative dans le même brouillon vérifie la vignette sans envoyer un doublon.
+      if (lastAttachmentTransfer?.file !== file || lastAttachmentTransfer.doc !== doc ||
+          lastAttachmentTransfer.url !== url) {
+        const before = new Set(visiblePhotoPreviews(composer, file.name));
+        if (!offerPhotoToComposer(doc, composer, file)) {
+          showAttachmentFallback('Safari n’a pas pu remettre la photo au brouillon.');
+          return;
+        }
+        lastAttachmentTransfer = {file, doc, url, before};
+      }
+
+      const ready = await waitForPhotoPreview(doc, url, file.name, lastAttachmentTransfer.before, check.signal);
+      if (check.signal.aborted) return;
+      if (ready) {
+        photoAttached = true;
+        showMessage('chat-photo-status', 'Pièce jointe visible dans le brouillon ChatGPT.');
+      } else {
+        showAttachmentFallback('Ajout non confirmé dans le brouillon.');
+      }
     } catch {
-      if (mode !== 'camera') selectMode('camera');
-      showMessage('camera-status', 'Le sélecteur de ChatGPT est indisponible. Ouvrez une conversation dans l’onglet ChatGPT ou enregistrez la photo depuis Menu et ajoutez-la manuellement.');
+      if (!check.signal.aborted) showAttachmentFallback('Ajout non confirmé dans le brouillon.');
+    } finally {
+      if (attachmentCheck === check) {
+        attachmentCheck = null;
+        updateCameraControls();
+      }
     }
   }
 
@@ -1447,15 +1585,20 @@
   }
 
   function savePhoto() {
-    if (!photo) return;
-    const data = {files: [photo]};
-    if (navigator.canShare?.(data) && navigator.share) {
-      navigator.share(data).catch(error => {
-        if (error.name !== 'AbortError') downloadPhoto();
-      });
-    } else {
-      downloadPhoto();
+    const file = photo;
+    if (!file) return;
+    const data = {files: [file]};
+    try {
+      if (navigator.share && navigator.canShare?.(data)) {
+        navigator.share(data).catch(error => {
+          if (error.name !== 'AbortError' && photo === file) downloadPhoto();
+        });
+        return;
+      }
+    } catch {
+      // Safari peut refuser le partage de certains fichiers. Garder le téléchargement direct.
     }
+    downloadPhoto();
   }
 
   for (const event of ['loadeddata', 'playing', 'pause']) {
