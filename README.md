@@ -9,6 +9,8 @@ Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose 
 3. Si une copie avait été installée manuellement, remplacer cette copie ou la désactiver si les deux apparaissent dans Userscripts.
 4. Recharger [chatgpt.com](https://chatgpt.com/) et toucher **Révisions**. Le calibrage et l’historique existants sont enregistrés localement sur chatgpt.com.
 
+Les boutons **Calculatrice** et **ChatGPT** sous l’écran restent accessibles pendant le défilement. Passer d’un mode à l’autre conserve le calcul en cours et la conversation ouverte.
+
 ## Mises à jour depuis Safari
 
 Ouvrir **Userscripts → Mises à jour disponibles**, lancer la recherche et installer la version proposée. Le fichier `revision-iphone.meta.js` indique la version disponible et le fichier `revision-iphone.user.js` contient le script complet. L’extension propose une mise à jour quand la version publiée est plus récente que la copie installée.

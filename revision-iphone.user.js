@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.1
+// @version      1.2.2
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -237,31 +237,36 @@
       .screen-pad { padding: 16px 16px 12px; }
       .screen-kicker { color: #b7d6ac; font: 600 12px/1.4 ui-monospace, monospace; }
       #display[data-screen="calc"]::after { border-color: #8e9cba; }
-      #calc { background: #f2f5fb; color: #142f51; font-family: 'Atelier VT323', monospace; }
+      #calc { background: #f1f6ff; color: #142f51; font-family: 'Atelier VT323', monospace; }
       .calc-status {
         display: flex; justify-content: space-between; align-items: center; gap: 8px;
-        min-height: 25px; padding: 0 8px; background: #52638e; color: #fff;
-        border-bottom: 1px solid #394968; font-size: 17px; line-height: 1; text-transform: uppercase;
+        min-height: 27px; padding: 0 8px; background: #385a91; color: #fff;
+        font-size: 17px; line-height: 1; text-transform: uppercase;
       }
       .calc-workspace { padding: 9px 9px 12px; }
       .calc-entry { position: relative; --text-inset: 6px; font-size: 25px; line-height: 1.12; }
       #expression {
         display: block; width: 100%; min-height: 46px; padding: 0 var(--text-inset);
         padding-right: calc(var(--text-inset) + ${caretSize}px);
-        border: 0; border-bottom: 1px solid #c7d7ee; border-radius: 0;
+        border: 0; border-radius: 0;
         -webkit-appearance: none; appearance: none;
         background: transparent; color: inherit; font: inherit; direction: ltr;
       }
       #expression[data-square-caret] { caret-color: transparent; }
       #calc-caret-track {
-        position: absolute; inset: 0 var(--text-inset) 1px;
+        position: absolute; inset: 0 var(--text-inset);
         overflow: hidden; pointer-events: none;
       }
       #calc-caret {
         position: absolute; top: 50%; transform: translateY(-50%);
-        width: ${caretSize}px; height: ${caretSize}px; background: #265b96;
-        opacity: 0.72; mix-blend-mode: multiply;
+        width: ${caretSize}px; height: ${caretSize}px; background: #000;
+        animation: calc-caret-blink 1s step-end infinite;
       }
+      @keyframes calc-caret-blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) { #calc-caret { animation: none; } }
       #calc-caret-measure { position: absolute; visibility: hidden; white-space: pre; }
       #answer {
         display: block; min-height: 42px; margin: 13px 6px 0;
@@ -279,6 +284,7 @@
         display: block; width: 100%; text-align: left; color: #e6f5db; background: #26483b;
         margin-bottom: 5px; border-color: #608574; overflow-wrap: anywhere; font-family: ui-monospace, monospace;
       }
+      #chat[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
       #chat iframe {
         position: absolute; display: block; top: 0; left: 0; width: 375px; height: 281.25px;
         border: 0; transform: scale(0.8533333333); transform-origin: top left; background: white;
@@ -299,22 +305,20 @@
       #camera-panel .toolbar { margin: 0 0 8px; }
       #camera-status, #camera-diagnostic, #chat-photo-status { overflow-wrap: anywhere; }
       #camera-diagnostic { font-size: 13px; }
-      #boot {
-        position: absolute; isolation: isolate; inset: 0; display: grid; place-content: center; text-align: center;
-        background: #132e27; color: #def2c9; pointer-events: none; z-index: 2;
-        font: 500 25px/1.3 ui-monospace, monospace;
+      .mode-switch, .deck { width: min(455px, calc(100% - 28px)); margin: 10px auto 0; }
+      .mode-switch {
+        position: sticky; top: env(safe-area-inset-top, 0px); z-index: 1;
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+        padding: 3px 0; background: #ecefe5;
       }
-      #boot::after {
-        content: ""; height: 3px; width: 100%; margin-top: 12px; background: #b6df9e;
-        transform-origin: left; animation: progress .65s ease-out both;
+      .mode-switch button { font-weight: 600; }
+      .mode-switch [data-mode="calc"][aria-pressed="true"] {
+        background: #385a91; color: #fff; border-color: #385a91;
       }
-      @keyframes progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-      @media (prefers-reduced-motion: reduce) { #boot { display: none; } }
-      .deck { width: min(455px, calc(100% - 28px)); margin: 12px auto 0; }
       .tabs, .toolbar, .field-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-      .tabs { gap: 4px; }
+      .tabs { gap: 4px; margin-top: 10px; }
       .tabs button { flex: 1 1 auto; padding-inline: 6px; font-size: 13px; }
-      .tabs button[aria-pressed="true"], .primary {
+      .mode-switch [data-mode="chat"][aria-pressed="true"], .tabs button[aria-pressed="true"], .primary {
         background: #214b3a; color: #f2f9ed; border-color: #214b3a;
       }
       .toolbar { margin-top: 10px; }
@@ -356,7 +360,7 @@
                   <span id="calc-caret-measure"></span><span id="calc-caret" hidden></span>
                 </div>
               </div>
-              <output id="answer" for="expression" aria-live="polite">0</output>
+              <output id="answer" for="expression" aria-live="polite"></output>
               <p class="screen-note" id="calc-note"></p>
             </div>
           </section>
@@ -378,7 +382,7 @@
             <ol id="history-list" class="history"></ol>
             <p id="history-empty" class="screen-note">Aucun calcul enregistré.</p>
           </section>
-          <section id="chat" class="view" aria-label="Écran ChatGPT" hidden>
+          <section id="chat" class="view" aria-label="Écran ChatGPT" aria-hidden="true" inert>
             <p id="chat-message" role="status" hidden></p>
           </section>
           <section id="camera" class="view" aria-label="Aperçu photo pour ChatGPT" hidden>
@@ -387,19 +391,15 @@
             <img id="camera-photo" alt="Photo à joindre à ChatGPT" hidden>
             <p id="camera-placeholder">Aperçu de la caméra</p>
           </section>
-          <div id="boot" aria-hidden="true" hidden>Atelier<br>Révisions</div>
         </div>
       </div>
 
-      <div class="deck">
-        <nav class="tabs" aria-label="Modes de révision">
-          <button type="button" data-mode="calc" aria-pressed="true">Calcul</button>
-          <button type="button" data-mode="graph" aria-pressed="false">Graphes</button>
-          <button type="button" data-mode="sequence" aria-pressed="false">Suites</button>
-          <button type="button" data-mode="stats" aria-pressed="false">Stats</button>
-          <button type="button" data-mode="chat" aria-pressed="false">ChatGPT</button>
-        </nav>
+      <nav class="mode-switch" aria-label="Mode principal">
+        <button type="button" data-mode="calc" aria-pressed="true">Calculatrice</button>
+        <button type="button" data-mode="chat" aria-pressed="false">ChatGPT</button>
+      </nav>
 
+      <div class="deck">
         <div id="calc-panel" class="panel">
           <div class="keys" id="keys" aria-label="Touches de calcul"></div>
           <div class="toolbar">
@@ -409,6 +409,12 @@
           </div>
           <div class="keys" id="function-keys" aria-label="Fonctions scientifiques" hidden></div>
         </div>
+
+        <nav id="calculator-tools" class="tabs" aria-label="Outils de calcul">
+          <button type="button" data-mode="graph" aria-pressed="false">Graphes</button>
+          <button type="button" data-mode="sequence" aria-pressed="false">Suites</button>
+          <button type="button" data-mode="stats" aria-pressed="false">Stats</button>
+        </nav>
 
         <form id="graph-panel" class="panel" hidden>
           <div class="field-row">
@@ -528,7 +534,6 @@
   let calibrationSample = null;
   let layoutPending = false;
   let routeWatcher = 0;
-  let bootPlayed = false;
   let caretFrame = 0;
   let composing = false;
 
@@ -637,7 +642,7 @@
     }
     if (key === 'clear') {
       expression.value = '';
-      get('answer').textContent = '0';
+      get('answer').textContent = '';
       showMessage('calc-note', '');
       justEvaluated = false;
       return;
@@ -963,13 +968,22 @@
     display.dataset.screen = mode;
     queueCaret();
     for (const id of modes) {
-      get(id).hidden = id !== mode;
+      if (id !== 'chat') get(id).hidden = id !== mode;
       const panel = get(`${id}-panel`);
       if (panel) panel.hidden = id !== mode;
     }
-    const activeTab = mode === 'camera' ? 'chat' : mode;
+
+    // Le cadre garde son contexte et sa taille pendant les allers-retours.
+    const chat = get('chat');
+    chat.setAttribute('aria-hidden', String(mode !== 'chat'));
+    chat.toggleAttribute('inert', mode !== 'chat');
+
+    const mainMode = mode === 'camera' || mode === 'chat' ? 'chat' : 'calc';
+    get('calculator-tools').hidden = mainMode !== 'calc';
     for (const button of shadow.querySelectorAll('[data-mode]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.mode === activeTab));
+      const target = button.dataset.mode;
+      const active = target === 'calc' || target === 'chat' ? mainMode : mode;
+      button.setAttribute('aria-pressed', String(target === active));
     }
 
     if (tools.has(mode)) renderTool(...tools.get(mode));
@@ -1383,11 +1397,6 @@
     }, 350);
     resize();
     queueCaret();
-    if (!bootPlayed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      bootPlayed = true;
-      get('boot').hidden = false;
-      setTimeout(() => { get('boot').hidden = true; }, 680);
-    }
   }
 
   function closeApp() {
@@ -1398,7 +1407,6 @@
     discardPhoto();
     showMessage('chat-photo-status', '');
     closeCalibration();
-    get('boot').hidden = true;
     app.hidden = true;
     document.documentElement.removeAttribute(activeAttribute);
     get('launch').hidden = authenticationPage();
