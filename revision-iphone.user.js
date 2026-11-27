@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.4
+// @version      1.2.5
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -243,10 +243,17 @@
       #display[data-screen="calc"]::after { border-color: #8e9cba; }
       #calc { background: #f1f6ff; color: #142f51; font-family: 'Atelier VT323', monospace; }
       .calc-status {
-        display: flex; justify-content: space-between; align-items: center; gap: 8px;
-        min-height: 20px; padding: 0 8px; background: #385a91; color: #fff;
+        position: sticky; top: 0; z-index: 1;
+        display: flex; align-items: center; gap: 7px;
+        min-height: 26px; padding: 1px 6px 1px 8px; background: #385a91; color: #fff;
         font-size: 16px; line-height: 1; text-transform: uppercase;
       }
+      #unit-label { margin-inline-start: auto; }
+      #screen #keypad-toggle {
+        min-height: 22px; padding: 1px 5px; border-color: #bad0ef;
+        background: #f1f6ff; color: #233b60; font-size: 15px; line-height: 1;
+      }
+      #screen #keypad-toggle[aria-expanded="true"] { background: #cde0fb; }
       .calc-workspace { display: flex; align-items: center; flex-wrap: wrap; padding: 0 4px; }
       .calc-entry { position: relative; flex: 1 1 0; min-width: 0;
         --text-inset: 6px; font-size: 24px; line-height: 1.12; }
@@ -352,7 +359,7 @@
       .toolbar { margin-top: 5px; }
       form.panel, .panel { margin: 0; }
       .keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
-      #calc-panel { padding: 3px 4px; }
+      #calc-keypad { padding: 3px 4px; }
       #screen .keys button { padding: 0; min-width: 0; min-height: 23px; font: 600 13px/1 ui-monospace, monospace; }
       .keys .number { background: #fff; }
       .keys .number:active, .keys .secondary:active { background: #d4e2cd; }
@@ -385,7 +392,9 @@
           </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
             <div class="calc-status">
-              <label for="expression">Calcul scientifique</label><span id="unit-label"></span>
+              <label for="expression">Calcul scientifique</label>
+              <span id="unit-label"></span>
+              <button id="keypad-toggle" type="button" aria-controls="calc-keypad" aria-expanded="false">Clavier</button>
             </div>
             <div class="calc-workspace">
               <div class="calc-entry">
@@ -399,12 +408,14 @@
               <p class="screen-note" id="calc-note"></p>
             </div>
             <div id="calc-panel" class="panel">
-              <div class="keys" id="keys" aria-label="Touches de calcul"></div>
-              <div class="toolbar">
-                <button type="button" id="functions-toggle" aria-expanded="false" aria-controls="function-keys">Fonctions</button>
-                <button type="button" id="angle">DEG</button>
+              <div id="calc-keypad" aria-label="Clavier scientifique" role="group" hidden>
+                <div class="keys" id="keys" aria-label="Touches de calcul"></div>
+                <div class="toolbar">
+                  <button type="button" id="functions-toggle" aria-expanded="false" aria-controls="function-keys">Fonctions</button>
+                  <button type="button" id="angle">DEG</button>
+                </div>
+                <div class="keys" id="function-keys" aria-label="Fonctions scientifiques" hidden></div>
               </div>
-              <div class="keys" id="function-keys" aria-label="Fonctions scientifiques" hidden></div>
             </div>
           </section>
           <section id="graph" class="view" aria-label="Écran graphique" hidden>
@@ -716,6 +727,16 @@
       container.append(button);
     }
   }
+
+  function setCalcKeypad(open) {
+    get('calc-keypad').hidden = !open;
+    const toggle = get('keypad-toggle');
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? 'Masquer le clavier' : 'Clavier';
+    if (!open) get('calc').scrollTop = 0;
+  }
+
+  get('keypad-toggle').addEventListener('click', () => setCalcKeypad(get('calc-keypad').hidden));
 
   get('calc-panel').addEventListener('click', event => {
     const button = event.target.closest('button[data-key]');
@@ -1575,6 +1596,7 @@
     if (!app.hidden || authenticationPage()) return;
     get('launch').hidden = true;
     app.hidden = false;
+    setCalcKeypad(false);
     document.documentElement.setAttribute(activeAttribute, '');
     routeWatcher = window.setInterval(() => {
       // Le site peut naviguer vers la connexion sans recharger le document.
