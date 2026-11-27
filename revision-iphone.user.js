@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.2
+// @version      1.2.3
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -291,6 +291,15 @@
       }
       #chat-message { position: relative; z-index: 1; pointer-events: none; margin: 8px;
         padding: 6px; color: #f3f8e9; background: #16352d; border-radius: 5px; }
+      #chat-camera-menu {
+        position: absolute; z-index: 2; bottom: 9px; left: 9px; right: 9px;
+        display: flex; align-items: center; gap: 6px; padding: 6px;
+        background: #f9fbf6; border: 1px solid #a9bbad; border-radius: 9px;
+        box-shadow: 0 3px 10px #12332840;
+      }
+      #chat-camera-menu button:first-child { flex: 1; }
+      #chat-camera-help { margin-top: 10px; }
+      #chat-camera-help summary { cursor: pointer; padding-block: 6px; }
       #camera { background: #101721; color: #f3f7ff; }
       #display[data-screen="camera"]::after { border-color: #7084a1; }
       #camera-video, #camera-photo {
@@ -384,6 +393,10 @@
           </section>
           <section id="chat" class="view" aria-label="Écran ChatGPT" aria-hidden="true" inert>
             <p id="chat-message" role="status" hidden></p>
+            <div id="chat-camera-menu" role="group" aria-label="Caméra web Atelier" hidden>
+              <button id="chat-menu-camera" type="button" class="primary">Caméra web · Atelier</button>
+              <button id="chat-menu-close" type="button">Fermer</button>
+            </div>
           </section>
           <section id="camera" class="view" aria-label="Aperçu photo pour ChatGPT" hidden>
             <video id="camera-video" autoplay muted playsinline webkit-playsinline disablepictureinpicture
@@ -456,13 +469,16 @@
         </form>
 
         <div id="chat-panel" class="panel" hidden>
-          <p>Utilisez votre session ChatGPT. Si une connexion est demandée, ouvrez ChatGPT en plein écran.</p>
+          <p>Pour l’aperçu intégré, touchez <strong>+</strong> dans ChatGPT, puis <strong>Caméra web · Atelier</strong>.</p>
           <p id="chat-photo-status" role="status" hidden></p>
           <div class="toolbar">
-            <button id="camera-open" type="button" class="primary">Caméra intégrée</button>
             <button id="chat-full" type="button">Ouvrir en plein écran</button>
             <button id="chat-photo-save" type="button" hidden>Enregistrer la photo</button>
           </div>
+          <details id="chat-camera-help">
+            <summary>Si l’option caméra n’apparaît pas</summary>
+            <button id="camera-open" type="button">Ouvrir la caméra web</button>
+          </details>
         </div>
 
         <div id="camera-panel" class="panel" hidden>
@@ -525,6 +541,8 @@
   let ans = settings.history[0]?.value ?? 0;
   let justEvaluated = false;
   let chatFrame = null;
+  let disconnectChatCamera = null;
+  let dismissChatCamera = null;
   let stream = null;
   let cameraRun = 0;
   let cameraStarting = false;
@@ -946,6 +964,116 @@
     }
   }
 
+  const composerSelector = '#prompt-textarea, #mobile-composer-prompt, [data-testid="prompt-textarea"]';
+  const chatPlusSelector = [
+    '#composer-plus-btn',
+    '[data-testid="composer-plus-btn"]',
+    'button[data-octane-native-image-menu-trigger]',
+    'button[aria-label="Add files and more" i]',
+    'button[aria-label="Add photos & files" i]',
+    'button[aria-label="Add photos and files" i]',
+    'button[aria-label^="Ajouter des fichiers" i]',
+    'button[aria-label^="Ajouter des photos" i]',
+  ].join(',');
+  const attachmentMenuSelector = [
+    '[data-octane-native-image-menu]',
+    '[data-mobile-composer-attachments-menu]',
+    '[data-testid="composer-attachments-menu"]',
+  ].join(',');
+  const attachActionLabel = /^(?:add photos (?:&|and) files|add files|upload (?:photos|files)|take (?:a )?photo|camera|appareil photo|prendre une photo|ajouter des (?:fichiers|photos))(?:$|[\s.])/iu;
+
+  function visibleMenu(menu) {
+    return menu && !menu.closest('[hidden], [aria-hidden="true"], [data-state="closed"]') &&
+      menu.getClientRects().length && menu.ownerDocument.defaultView.getComputedStyle(menu).visibility === 'visible';
+  }
+
+  function chatAttachmentMenu(doc, trigger) {
+    const linked = doc.getElementById(trigger.getAttribute('aria-controls') ?? '');
+    if (visibleMenu(linked) && linked.matches(`[role="menu"], [role="dialog"], [popover], ${attachmentMenuSelector}`)) return linked;
+
+    for (const menu of doc.querySelectorAll(`${attachmentMenuSelector}, [role="menu"], [role="dialog"], [popover]`)) {
+      if (!visibleMenu(menu)) continue;
+      if (menu.matches(attachmentMenuSelector)) return menu;
+      if (trigger.id && (menu.getAttribute('aria-labelledby') ?? '').split(/\s+/u).includes(trigger.id)) return menu;
+      const actions = menu.querySelectorAll('button, [role="menuitem"]');
+      if ([...actions].some(action => attachActionLabel.test(
+        (action.getAttribute('aria-label') || action.textContent).trim()))) return menu;
+    }
+    return null;
+  }
+
+  function connectChatCamera(doc) {
+    disconnectChatCamera?.();
+    if (!doc?.documentElement) return;
+
+    const companion = get('chat-camera-menu');
+    let trigger = null;
+    let entry = null;
+    let fallbackTimer = 0;
+
+    const dismiss = () => {
+      window.clearTimeout(fallbackTimer);
+      trigger = null;
+      entry?.remove();
+      entry = null;
+      companion.hidden = true;
+    };
+
+    function addEntry() {
+      if (!trigger?.isConnected || mode !== 'chat') return;
+      const menu = chatAttachmentMenu(doc, trigger);
+      if (!menu || menu.contains(entry)) return;
+
+      entry?.remove();
+      entry = doc.createElement('button');
+      entry.type = 'button';
+      entry.dataset.atelierCameraEntry = '';
+      entry.textContent = 'Caméra web · Atelier';
+      if (menu.matches('[role="menu"]')) entry.setAttribute('role', 'menuitem');
+      entry.style.cssText = 'display:block;width:100%;min-height:40px;padding:8px 12px;text-align:start;font:inherit;' +
+        'color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px;cursor:pointer';
+      entry.addEventListener('click', event => {
+        if (!event.isTrusted || mode !== 'chat') return;
+        event.stopPropagation();
+        menu.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        openChatCamera();
+      });
+      menu.prepend(entry);
+      companion.hidden = true;
+    }
+
+    function activateMenu(event) {
+      if (mode !== 'chat' || !event.isTrusted) return;
+      if (event.target.closest?.('[data-atelier-camera-entry]')) return;
+      const plus = event.target.closest?.(chatPlusSelector);
+      dismiss();
+      if (!plus || plus.matches(':disabled, [aria-disabled="true"]') || !doc.querySelector(composerSelector)) return;
+
+      trigger = plus;
+      // Laisser ChatGPT ouvrir son propre menu. Le panneau local sert si aucun menu web n’est repéré.
+      fallbackTimer = window.setTimeout(() => {
+        if (!trigger?.isConnected || mode !== 'chat') return;
+        addEntry();
+        if (!entry?.isConnected && trigger.getAttribute('aria-expanded') !== 'false') companion.hidden = false;
+      }, 260);
+    }
+
+    const observer = new MutationObserver(addEntry);
+    observer.observe(doc.documentElement, {
+      subtree: true, childList: true, attributes: true,
+      attributeFilter: ['hidden', 'aria-hidden', 'aria-expanded', 'data-state'],
+    });
+    doc.addEventListener('click', activateMenu, true);
+    dismissChatCamera = dismiss;
+    disconnectChatCamera = () => {
+      observer.disconnect();
+      doc.removeEventListener('click', activateMenu, true);
+      dismiss();
+      dismissChatCamera = null;
+      disconnectChatCamera = null;
+    };
+  }
+
   function loadChat() {
     if (chatFrame) return;
     const frame = document.createElement('iframe');
@@ -957,6 +1085,7 @@
       if (chatFrame !== frame) return;
       const available = currentChatURL() && frame.contentDocument?.body;
       showMessage('chat-message', available ? '' : 'Ouvrez ChatGPT en plein écran pour continuer.');
+      connectChatCamera(available ? frame.contentDocument : null);
     });
     get('chat').append(frame);
   }
@@ -964,6 +1093,7 @@
   function selectMode(next) {
     if (!modes.includes(next)) return;
     if (mode === 'camera' && next !== 'camera') stopCamera();
+    if (next !== 'chat') dismissChatCamera?.();
     mode = next;
     display.dataset.screen = mode;
     queueCaret();
@@ -1201,6 +1331,7 @@
     const frameDocument = chatFrame?.contentDocument;
     if (!frameDocument) return null;
 
+    const mobilePhotos = frameDocument.querySelector('input[type="file"][data-octane-native-image-picker-source="photos"]');
     const known = frameDocument.querySelectorAll([
       'input[type="file"]#upload-photos',
       'input[type="file"]#upload-files',
@@ -1209,12 +1340,12 @@
       'input[type="file"]#file-upload',
       'input[type="file"][data-testid="file-upload-input"]',
     ].join(','));
-    const composer = frameDocument.querySelector('#prompt-textarea, #mobile-composer-prompt, [data-testid="prompt-textarea"]');
+    const composer = frameDocument.querySelector(composerSelector);
     const form = composer?.closest('form');
     const nearby = form?.querySelectorAll('input[type="file"]') ?? [];
     const name = file.name.toLowerCase();
-    return [...known, ...nearby].find(input => {
-      if (input.matches(':disabled, [webkitdirectory]')) return false;
+    return [mobilePhotos, ...known, ...nearby].find(input => {
+      if (!input || input.matches(':disabled, [webkitdirectory], [capture]')) return false;
       const filters = input.accept.toLowerCase().split(',').map(token => token.trim()).filter(Boolean);
       return !filters.length || filters.some(filter => filter === file.type.toLowerCase() ||
         (filter === 'image/*' && file.type.startsWith('image/')) ||
@@ -1300,14 +1431,19 @@
     }
   });
 
-  get('camera-open').addEventListener('click', () => {
+  function openChatCamera() {
+    if (mode !== 'chat') return;
     selectMode('camera');
     if (photo) {
       showMessage('camera-status', 'Vérifiez la photo avant de la joindre.');
     } else {
       startCamera();
     }
-  });
+  }
+
+  get('camera-open').addEventListener('click', openChatCamera);
+  get('chat-menu-camera').addEventListener('click', openChatCamera);
+  get('chat-menu-close').addEventListener('click', () => dismissChatCamera?.());
   get('camera-start').addEventListener('click', startCamera);
   get('camera-play').addEventListener('click', playCamera);
   get('camera-capture').addEventListener('click', capturePhoto);
@@ -1401,6 +1537,7 @@
 
   function closeApp() {
     window.clearInterval(routeWatcher);
+    disconnectChatCamera?.();
     chatFrame?.remove();
     chatFrame = null;
     selectMode('calc');
