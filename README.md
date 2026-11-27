@@ -1,0 +1,24 @@
+# Atelier Révisions
+
+Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose un écran logique de 320 × 240 pixels, calibrable à 57 × 43 mm, des calculs scientifiques, des graphes, des suites, des statistiques et un historique local. Le mode ChatGPT utilise le site et la session Safari. Il comprend un aperçu caméra et peut transmettre la photo à sa résolution de capture au sélecteur de fichiers de ChatGPT.
+
+## Installation sur iPhone
+
+1. Ouvrir le [script d’installation](https://raw.githubusercontent.com/thunderk457992-boop/atelier-revisions/main/revision-iphone.user.js) dans Safari.
+2. Ouvrir le menu de page de Safari, choisir **Userscripts**, puis confirmer l’installation proposée. Si Safari demande l’accès à la page brute de GitHub, l’accorder pour ce site.
+3. Si une copie avait été installée manuellement, remplacer cette copie ou la désactiver si les deux apparaissent dans Userscripts.
+4. Recharger [chatgpt.com](https://chatgpt.com/) et toucher **Révisions**. Le calibrage et l’historique existants sont enregistrés localement sur chatgpt.com.
+
+## Mises à jour depuis Safari
+
+Ouvrir **Userscripts → Mises à jour disponibles**, lancer la recherche et installer la version proposée. Le fichier `revision-iphone.meta.js` indique la version disponible et le fichier `revision-iphone.user.js` contient le script complet. L’extension propose une mise à jour quand la version publiée est plus récente que la copie installée.
+
+Si la recherche de mises à jour échoue, rouvrir le lien d’installation dans Safari. Les liens bruts exigent un dépôt public pour fonctionner sans authentification. [Documentation Userscripts](https://github.com/quoid/userscripts#metadata)
+
+## Caméra
+
+Dans **ChatGPT → Appareil photo**, Safari demande l’autorisation d’accéder à la caméra. **Valider et joindre** remet le fichier au sélecteur de ChatGPT. Si le sélecteur est indisponible, **Enregistrer la photo** permet de l’ajouter depuis ChatGPT. L’aperçu est indépendant de la résolution du fichier. ChatGPT applique sa propre limite de taille et peut redimensionner l’image avant analyse. [Documentation OpenAI](https://help.openai.com/en/articles/8400551-chatgpt-image-inputs-faq)
+
+## Publier une version
+
+Augmenter `@version` dans les deux fichiers, garder leurs blocs de métadonnées identiques et publier les deux fichiers ensemble sur `main`. Les deux URLs restent stables pour les copies déjà installées.
