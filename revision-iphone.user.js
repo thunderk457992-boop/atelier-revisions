@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.3
+// @version      1.2.4
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -217,7 +217,7 @@
         top: 43%; background: #193e33; color: #f4f9ed; border-color: #193e33;
       }
       #app {
-        position: absolute; overflow: auto; background: #ecefe5; color: #183027;
+        position: absolute; overflow: hidden; background: #ecefe5; color: #183027;
         overscroll-behavior: contain; pointer-events: auto;
         --safe-side: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
         padding: env(safe-area-inset-top, 0px) var(--safe-side) max(16px, env(safe-area-inset-bottom, 0px));
@@ -232,21 +232,26 @@
       }
       #screen {
         position: absolute; top: 0; left: 0; width: 320px; height: 240px; transform-origin: top left;
+        --screen-bar: 32px;
       }
-      .view { position: absolute; inset: 0; overflow: auto; }
-      .screen-pad { padding: 16px 16px 12px; }
+      #screen button { min-height: 27px; padding: 2px 7px; font-size: 12px; border-radius: 5px; }
+      .view, .overlay-panel {
+        position: absolute; inset: var(--screen-bar) 0 0; overflow: auto; overscroll-behavior: contain;
+      }
+      .screen-pad { padding: 6px 9px; }
       .screen-kicker { color: #b7d6ac; font: 600 12px/1.4 ui-monospace, monospace; }
       #display[data-screen="calc"]::after { border-color: #8e9cba; }
       #calc { background: #f1f6ff; color: #142f51; font-family: 'Atelier VT323', monospace; }
       .calc-status {
         display: flex; justify-content: space-between; align-items: center; gap: 8px;
-        min-height: 27px; padding: 0 8px; background: #385a91; color: #fff;
-        font-size: 17px; line-height: 1; text-transform: uppercase;
+        min-height: 20px; padding: 0 8px; background: #385a91; color: #fff;
+        font-size: 16px; line-height: 1; text-transform: uppercase;
       }
-      .calc-workspace { padding: 9px 9px 12px; }
-      .calc-entry { position: relative; --text-inset: 6px; font-size: 25px; line-height: 1.12; }
+      .calc-workspace { display: flex; align-items: center; flex-wrap: wrap; padding: 0 4px; }
+      .calc-entry { position: relative; flex: 1 1 0; min-width: 0;
+        --text-inset: 6px; font-size: 24px; line-height: 1.12; }
       #expression {
-        display: block; width: 100%; min-height: 46px; padding: 0 var(--text-inset);
+        display: block; width: 100%; min-height: 28px; padding: 0 var(--text-inset);
         padding-right: calc(var(--text-inset) + ${caretSize}px);
         border: 0; border-radius: 0;
         -webkit-appearance: none; appearance: none;
@@ -269,13 +274,20 @@
       @media (prefers-reduced-motion: reduce) { #calc-caret { animation: none; } }
       #calc-caret-measure { position: absolute; visibility: hidden; white-space: pre; }
       #answer {
-        display: block; min-height: 42px; margin: 13px 6px 0;
-        font: 34px/1.1 'Atelier VT323', monospace; text-align: right; overflow-wrap: anywhere;
+        display: block; max-width: 48%; margin: 0 6px;
+        font: 23px/1.1 'Atelier VT323', monospace; text-align: right; overflow-wrap: anywhere;
       }
-      #calc-note { margin-inline: 6px; color: #314d73; font: 18px/1.12 'Atelier VT323', monospace; }
+      #answer:empty { display: none; }
+      #calc-note { flex: 0 0 100%; margin: 0 0 3px; padding-inline: 6px;
+        color: #314d73; font: 17px/1.12 'Atelier VT323', monospace; }
+      #calc-note:empty { display: none; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
-      canvas { display: block; width: 320px; height: 240px; }
-      #graph-message { position: absolute; bottom: 8px; left: 8px; padding: 4px 6px; background: #16352d; }
+      #graph-output { position: relative; }
+      canvas { display: block; width: 240px; height: 180px; margin-inline: auto; }
+      #graph-message { position: absolute; bottom: 6px; left: 6px; padding: 4px 6px; background: #16352d; }
+      .tool-settings { margin-bottom: 4px; padding: 0 6px; }
+      .tool-settings summary { min-height: 24px; padding: 2px 0; cursor: pointer; font-size: 13px; }
+      .tool-settings .panel { background: #f9fbf6; color: #183027; padding: 5px; border-radius: 6px; }
       table { width: 100%; border-collapse: collapse; font: 13px/1.35 ui-monospace, monospace; }
       th, td { text-align: left; padding: 6px; border-bottom: 1px solid #567b69; overflow-wrap: anywhere; }
       thead { position: sticky; top: 0; background: #16352d; }
@@ -284,9 +296,10 @@
         display: block; width: 100%; text-align: left; color: #e6f5db; background: #26483b;
         margin-bottom: 5px; border-color: #608574; overflow-wrap: anywhere; font-family: ui-monospace, monospace;
       }
+      #chat { overflow: hidden; }
       #chat[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
       #chat iframe {
-        position: absolute; display: block; top: 0; left: 0; width: 375px; height: 281.25px;
+        position: absolute; display: block; top: 0; left: 0; width: 375px; height: 243.75px;
         border: 0; transform: scale(0.8533333333); transform-origin: top left; background: white;
       }
       #chat-message { position: relative; z-index: 1; pointer-events: none; margin: 8px;
@@ -298,9 +311,11 @@
         box-shadow: 0 3px 10px #12332840;
       }
       #chat-camera-menu button:first-child { flex: 1; }
-      #chat-camera-help { margin-top: 10px; }
-      #chat-camera-help summary { cursor: pointer; padding-block: 6px; }
-      #camera { background: #101721; color: #f3f7ff; }
+      #chat-photo-status { position: absolute; z-index: 1; inset: 4px 4px auto; margin: 0;
+        padding: 3px 6px; background: #16352d; color: #fff; border-radius: 4px; font-size: 11px; pointer-events: none; }
+      #camera { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; overflow: hidden;
+        background: #101721; color: #f3f7ff; }
+      #camera-preview { position: relative; min-height: 0; overflow: hidden; }
       #display[data-screen="camera"]::after { border-color: #7084a1; }
       #camera-video, #camera-photo {
         display: block; width: 100%; height: 100%; object-fit: contain;
@@ -310,53 +325,64 @@
         position: absolute; inset: 0; display: grid; margin: 0;
         place-items: center; pointer-events: none; background: #101721;
       }
-      #camera-panel h2 { margin: 0 0 6px; font-size: 16px; }
-      #camera-panel .toolbar { margin: 0 0 8px; }
-      #camera-status, #camera-diagnostic, #chat-photo-status { overflow-wrap: anywhere; }
-      #camera-diagnostic { font-size: 13px; }
-      .mode-switch, .deck { width: min(455px, calc(100% - 28px)); margin: 10px auto 0; }
-      .mode-switch {
-        position: sticky; top: env(safe-area-inset-top, 0px); z-index: 1;
-        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
-        padding: 3px 0; background: #ecefe5;
+      .camera-feedback {
+        max-height: 48px; overflow: auto; overscroll-behavior: contain;
+        background: #101721; font-size: 11px;
       }
-      .mode-switch button { font-weight: 600; }
+      .camera-feedback p { margin: 0; padding: 2px 5px; }
+      #camera-panel { padding: 3px; margin: 0; }
+      #camera-panel .toolbar { margin: 0; gap: 3px; }
+      #camera-panel button { flex: 1 1 auto; }
+      #camera-status, #camera-diagnostic, #chat-photo-status { overflow-wrap: anywhere; }
+      #camera-diagnostic { flex: 0 0 100%; margin: 0; font-size: 12px; }
+      .mode-switch {
+        position: absolute; top: 0; left: 0; right: 0; height: var(--screen-bar); z-index: 5;
+        display: flex; align-items: stretch; gap: 3px; padding: 2px 3px;
+        background: #ecefe5;
+      }
+      .mode-switch button { flex: 1 1 auto; min-width: 0; font-weight: 600; }
       .mode-switch [data-mode="calc"][aria-pressed="true"] {
         background: #385a91; color: #fff; border-color: #385a91;
       }
-      .tabs, .toolbar, .field-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-      .tabs { gap: 4px; margin-top: 10px; }
-      .tabs button { flex: 1 1 auto; padding-inline: 6px; font-size: 13px; }
+      .tabs, .toolbar, .field-row { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+      .tabs button { flex: 1 1 auto; }
       .mode-switch [data-mode="chat"][aria-pressed="true"], .tabs button[aria-pressed="true"], .primary {
         background: #214b3a; color: #f2f9ed; border-color: #214b3a;
       }
-      .toolbar { margin-top: 10px; }
-      form.panel, .panel { margin: 10px 0 0; }
-      .keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-      .keys button { padding: 3px 0; min-width: 0; font: 600 14px/1 ui-monospace, monospace; }
+      .toolbar { margin-top: 5px; }
+      form.panel, .panel { margin: 0; }
+      .keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+      #calc-panel { padding: 3px 4px; }
+      #screen .keys button { padding: 0; min-width: 0; min-height: 23px; font: 600 13px/1 ui-monospace, monospace; }
       .keys .number { background: #fff; }
       .keys .number:active, .keys .secondary:active { background: #d4e2cd; }
       .keys .secondary { background: #dae6d4; }
       .keys .equals { grid-column: span 2; background: #eac38c; border-color: #c6a070; color: #302416; }
       #function-keys { margin-top: 7px; }
-      .footer { display: flex; justify-content: space-between; gap: 6px; margin-top: 10px; }
-      .footer button { background: transparent; }
       .field-row label { flex: 1 1 95px; min-width: 0; }
       .field-row label.narrow { flex-basis: 66px; }
       form.panel label { display: block; margin-bottom: 5px; font-size: 13px; }
       .field, select {
-        display: block; width: 100%; min-height: 44px; margin-top: 2px; padding: 5px 7px;
+        display: block; width: 100%; min-height: 29px; margin-top: 2px; padding: 3px 5px;
         font-size: 16px; background: #fff; color: #183027;
       }
       .panel p { margin: 0 0 8px; }
       .error { color: #852e18; margin: 6px 0 0; }
-      #calibration-panel { padding: 10px; border: 1px solid #bbcdb6; border-radius: 10px; background: #f7faf2; }
+      .overlay-panel { z-index: 4; padding: 7px; background: #f7faf2; color: #183027; }
+      .overlay-panel p { font-size: 12px; }
+      .overlay-panel .toolbar { margin-top: 6px; }
     </style>
 
     <button id="launch" type="button">Révisions</button>
     <main id="app" aria-label="Atelier Révisions" hidden>
       <div class="display" id="display" data-screen="calc">
         <div id="screen">
+          <nav class="mode-switch" aria-label="Mode principal">
+            <button type="button" data-mode="calc" aria-pressed="true">Calculatrice</button>
+            <button type="button" data-mode="chat" aria-pressed="false">ChatGPT</button>
+            <button type="button" id="camera-open" class="primary" hidden>Caméra</button>
+            <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
+          </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
             <div class="calc-status">
               <label for="expression">Calcul scientifique</label><span id="unit-label"></span>
@@ -372,17 +398,72 @@
               <output id="answer" for="expression" aria-live="polite"></output>
               <p class="screen-note" id="calc-note"></p>
             </div>
+            <div id="calc-panel" class="panel">
+              <div class="keys" id="keys" aria-label="Touches de calcul"></div>
+              <div class="toolbar">
+                <button type="button" id="functions-toggle" aria-expanded="false" aria-controls="function-keys">Fonctions</button>
+                <button type="button" id="angle">DEG</button>
+              </div>
+              <div class="keys" id="function-keys" aria-label="Fonctions scientifiques" hidden></div>
+            </div>
           </section>
           <section id="graph" class="view" aria-label="Écran graphique" hidden>
-            <canvas id="chart" width="320" height="240" role="img" aria-label="Graphique de fonctions"></canvas>
-            <p class="screen-note" id="graph-message" role="status" hidden></p>
+            <details class="tool-settings">
+              <summary>Réglages du graphe</summary>
+              <form id="graph-panel" class="panel" hidden>
+                <div class="field-row">
+                  <label>f(x)<input class="field" name="first" value="x^2" maxlength="260" spellcheck="false"></label>
+                  <label>g(x)<input class="field" name="second" placeholder="Facultative" maxlength="260" spellcheck="false"></label>
+                </div>
+                <div class="field-row">
+                  <label class="narrow">x min<input class="field" name="xmin" type="number" step="any" required value="-5"></label>
+                  <label class="narrow">x max<input class="field" name="xmax" type="number" step="any" required value="5"></label>
+                  <label class="narrow">y min<input class="field" name="ymin" type="number" step="any" required value="-5"></label>
+                  <label class="narrow">y max<input class="field" name="ymax" type="number" step="any" required value="10"></label>
+                </div>
+                <button class="primary" type="submit">Tracer</button>
+                <p id="graph-error" class="error" role="status" hidden></p>
+              </form>
+            </details>
+            <div id="graph-output">
+              <canvas id="chart" width="320" height="240" role="img" aria-label="Graphique de fonctions"></canvas>
+              <p class="screen-note" id="graph-message" role="status" hidden></p>
+            </div>
           </section>
           <section id="sequence" class="view screen-pad" aria-label="Termes de la suite" tabindex="0" hidden>
+            <details class="tool-settings">
+              <summary>Réglages de la suite</summary>
+              <form id="sequence-panel" class="panel" hidden>
+                <label>Définition<select name="kind"><option value="explicit">Explicite u(n)</option>
+                  <option value="recursive">Récurrence u(n+1)</option></select></label>
+                <div class="field-row">
+                  <label>Expression<input class="field" name="formula" value="2*n+1" maxlength="260" spellcheck="false"></label>
+                  <label id="initial-label" hidden>Valeur initiale<input class="field" name="initial" value="1" maxlength="80"></label>
+                </div>
+                <div class="field-row">
+                  <label>Premier indice<input class="field" name="start" type="number" min="0" max="1000000" required value="0"></label>
+                  <label>Nombre de termes<input class="field" name="count" type="number" min="1" max="100" required value="10"></label>
+                </div>
+                <p id="sequence-hint">n désigne l’indice du terme.</p>
+                <button class="primary" type="submit">Calculer les termes</button>
+                <p id="sequence-error" class="error" role="status" hidden></p>
+              </form>
+            </details>
             <div class="screen-kicker">Suite numérique</div>
             <table><thead><tr><th scope="col">n</th><th scope="col">u(n)</th></tr></thead>
               <tbody id="terms"></tbody></table>
           </section>
           <section id="stats" class="view screen-pad" aria-label="Résultats statistiques" tabindex="0" hidden>
+            <details class="tool-settings">
+              <summary>Série statistique</summary>
+              <form id="stats-panel" class="panel" hidden>
+                <label>Valeurs<input class="field" name="values" maxlength="3000" value="1 2 3 4 5" spellcheck="false"
+                  aria-describedby="stats-hint"></label>
+                <p id="stats-hint">Séparez les valeurs par des espaces ou des points-virgules. Exemple : 1,5 2 3.</p>
+                <button class="primary" type="submit">Analyser</button>
+                <p id="stats-error" class="error" role="status" hidden></p>
+              </form>
+            </details>
             <div class="screen-kicker">Statistiques descriptives</div>
             <table><tbody id="statistics"></tbody></table>
           </section>
@@ -393,129 +474,73 @@
           </section>
           <section id="chat" class="view" aria-label="Écran ChatGPT" aria-hidden="true" inert>
             <p id="chat-message" role="status" hidden></p>
+            <p id="chat-photo-status" role="status" hidden></p>
             <div id="chat-camera-menu" role="group" aria-label="Caméra web Atelier" hidden>
               <button id="chat-menu-camera" type="button" class="primary">Caméra web · Atelier</button>
               <button id="chat-menu-close" type="button">Fermer</button>
             </div>
           </section>
           <section id="camera" class="view" aria-label="Aperçu photo pour ChatGPT" hidden>
-            <video id="camera-video" autoplay muted playsinline webkit-playsinline disablepictureinpicture
-              aria-label="Aperçu en direct" hidden></video>
-            <img id="camera-photo" alt="Photo à joindre à ChatGPT" hidden>
-            <p id="camera-placeholder">Aperçu de la caméra</p>
+            <div id="camera-preview">
+              <video id="camera-video" autoplay muted playsinline webkit-playsinline disablepictureinpicture
+                aria-label="Aperçu en direct" hidden></video>
+              <img id="camera-photo" alt="Photo à joindre à ChatGPT" hidden>
+              <p id="camera-placeholder">Aperçu de la caméra</p>
+            </div>
+            <div class="camera-feedback">
+              <p id="camera-status" role="status" hidden></p>
+              <p id="camera-dimensions" hidden></p>
+            </div>
+            <div id="camera-panel" class="panel" hidden>
+              <div class="toolbar">
+                <button id="camera-start" type="button" hidden>Activer la caméra</button>
+                <button id="camera-play" type="button" hidden>Démarrer l’aperçu</button>
+                <button id="camera-capture" type="button" class="primary" disabled>Capturer</button>
+                <button id="camera-attach" type="button" class="primary" hidden>Joindre</button>
+                <button id="camera-redo" type="button" hidden>Refaire</button>
+                <button id="camera-cancel" type="button">Annuler</button>
+              </div>
+              <input id="camera-file" type="file" accept="image/*" capture="environment" hidden>
+            </div>
           </section>
+
+          <section id="screen-menu" class="overlay-panel" aria-label="Menu Atelier" hidden>
+            <nav id="calculator-tools" class="tabs" aria-label="Outils de calcul">
+              <button type="button" data-mode="graph" aria-pressed="false">Graphes</button>
+              <button type="button" data-mode="sequence" aria-pressed="false">Suites</button>
+              <button type="button" data-mode="stats" aria-pressed="false">Stats</button>
+              <button type="button" data-mode="history" aria-pressed="false">Historique</button>
+            </nav>
+            <div id="chat-actions" class="toolbar" hidden>
+              <button id="chat-full" type="button">Ouvrir en plein écran</button>
+              <button id="chat-photo-save" type="button" hidden>Enregistrer la photo</button>
+            </div>
+            <div id="camera-actions" class="toolbar" hidden>
+              <button id="camera-native" type="button">Appareil photo iOS (plein écran)</button>
+              <button id="camera-save" type="button" hidden>Enregistrer la photo</button>
+              <p id="camera-diagnostic" hidden></p>
+            </div>
+            <div class="toolbar">
+              <button id="calibration-toggle" type="button" aria-controls="calibration-panel" aria-expanded="false">Calibrer</button>
+              <button id="exit" type="button">Quitter Révisions</button>
+            </div>
+          </section>
+          <form id="calibration-panel" class="panel overlay-panel" aria-label="Calibrage de l’écran" hidden>
+            <p>Au zoom normal, mesurez les bords du cadre à la règle. Indiquez les mesures en millimètres pour obtenir 57 × 43 mm.</p>
+            <div class="field-row">
+              <label>Largeur mesurée (mm)<input class="field" name="width" inputmode="decimal" required placeholder="57"></label>
+              <label>Hauteur mesurée (mm)<input class="field" name="height" inputmode="decimal" required placeholder="43"></label>
+            </div>
+            <div class="toolbar">
+              <button class="primary" type="submit">Appliquer</button>
+              <button id="calibration-close" type="button">Fermer</button>
+              <button id="reset-size" type="button">Réinitialiser</button>
+            </div>
+            <p id="calibration-error" class="error" role="status" hidden></p>
+          </form>
         </div>
       </div>
 
-      <nav class="mode-switch" aria-label="Mode principal">
-        <button type="button" data-mode="calc" aria-pressed="true">Calculatrice</button>
-        <button type="button" data-mode="chat" aria-pressed="false">ChatGPT</button>
-      </nav>
-
-      <div class="deck">
-        <div id="calc-panel" class="panel">
-          <div class="keys" id="keys" aria-label="Touches de calcul"></div>
-          <div class="toolbar">
-            <button type="button" id="functions-toggle" aria-expanded="false" aria-controls="function-keys">Fonctions</button>
-            <button type="button" id="angle">DEG</button>
-            <button type="button" data-mode="history">Historique</button>
-          </div>
-          <div class="keys" id="function-keys" aria-label="Fonctions scientifiques" hidden></div>
-        </div>
-
-        <nav id="calculator-tools" class="tabs" aria-label="Outils de calcul">
-          <button type="button" data-mode="graph" aria-pressed="false">Graphes</button>
-          <button type="button" data-mode="sequence" aria-pressed="false">Suites</button>
-          <button type="button" data-mode="stats" aria-pressed="false">Stats</button>
-        </nav>
-
-        <form id="graph-panel" class="panel" hidden>
-          <div class="field-row">
-            <label>f(x)<input class="field" name="first" value="x^2" maxlength="260" spellcheck="false"></label>
-            <label>g(x)<input class="field" name="second" placeholder="Facultative" maxlength="260" spellcheck="false"></label>
-          </div>
-          <div class="field-row">
-            <label class="narrow">x min<input class="field" name="xmin" type="number" step="any" required value="-5"></label>
-            <label class="narrow">x max<input class="field" name="xmax" type="number" step="any" required value="5"></label>
-            <label class="narrow">y min<input class="field" name="ymin" type="number" step="any" required value="-5"></label>
-            <label class="narrow">y max<input class="field" name="ymax" type="number" step="any" required value="10"></label>
-          </div>
-          <button class="primary" type="submit">Tracer</button>
-          <p id="graph-error" class="error" role="status" hidden></p>
-        </form>
-
-        <form id="sequence-panel" class="panel" hidden>
-          <label>Définition<select name="kind"><option value="explicit">Explicite u(n)</option>
-            <option value="recursive">Récurrence u(n+1)</option></select></label>
-          <div class="field-row">
-            <label>Expression<input class="field" name="formula" value="2*n+1" maxlength="260" spellcheck="false"></label>
-            <label id="initial-label" hidden>Valeur initiale<input class="field" name="initial" value="1" maxlength="80"></label>
-          </div>
-          <div class="field-row">
-            <label>Premier indice<input class="field" name="start" type="number" min="0" max="1000000" required value="0"></label>
-            <label>Nombre de termes<input class="field" name="count" type="number" min="1" max="100" required value="10"></label>
-          </div>
-          <p id="sequence-hint">n désigne l’indice du terme.</p>
-          <button class="primary" type="submit">Calculer les termes</button>
-          <p id="sequence-error" class="error" role="status" hidden></p>
-        </form>
-
-        <form id="stats-panel" class="panel" hidden>
-          <label>Valeurs<input class="field" name="values" maxlength="3000" value="1 2 3 4 5" spellcheck="false"
-            aria-describedby="stats-hint"></label>
-          <p id="stats-hint">Séparez les valeurs par des espaces ou des points-virgules. Exemple : 1,5 2 3.</p>
-          <button class="primary" type="submit">Analyser</button>
-          <p id="stats-error" class="error" role="status" hidden></p>
-        </form>
-
-        <div id="chat-panel" class="panel" hidden>
-          <p>Pour l’aperçu intégré, touchez <strong>+</strong> dans ChatGPT, puis <strong>Caméra web · Atelier</strong>.</p>
-          <p id="chat-photo-status" role="status" hidden></p>
-          <div class="toolbar">
-            <button id="chat-full" type="button">Ouvrir en plein écran</button>
-            <button id="chat-photo-save" type="button" hidden>Enregistrer la photo</button>
-          </div>
-          <details id="chat-camera-help">
-            <summary>Si l’option caméra n’apparaît pas</summary>
-            <button id="camera-open" type="button">Ouvrir la caméra web</button>
-          </details>
-        </div>
-
-        <div id="camera-panel" class="panel" hidden>
-          <h2>Photo pour ChatGPT</h2>
-          <div class="toolbar">
-            <button id="camera-start" type="button" hidden>Activer la caméra</button>
-            <button id="camera-play" type="button" hidden>Démarrer l’aperçu</button>
-            <button id="camera-capture" type="button" class="primary" disabled>Capturer</button>
-            <button id="camera-attach" type="button" class="primary" hidden>Valider et joindre</button>
-            <button id="camera-save" type="button" hidden>Enregistrer la photo</button>
-            <button id="camera-cancel" type="button">Annuler</button>
-          </div>
-          <p id="camera-status" role="status" hidden></p>
-          <p id="camera-diagnostic" hidden></p>
-          <p id="camera-dimensions" hidden></p>
-          <input id="camera-file" type="file" accept="image/*" capture="environment" hidden>
-          <button id="camera-native" type="button">Appareil photo iOS (plein écran)</button>
-        </div>
-
-        <form id="calibration-panel" class="panel" aria-label="Calibrage de l’écran" hidden>
-          <p>Au zoom normal, mesurez les bords du cadre à la règle. Indiquez les mesures en millimètres pour obtenir 57 × 43 mm.</p>
-          <div class="field-row">
-            <label>Largeur mesurée (mm)<input class="field" name="width" inputmode="decimal" required placeholder="57"></label>
-            <label>Hauteur mesurée (mm)<input class="field" name="height" inputmode="decimal" required placeholder="43"></label>
-          </div>
-          <div class="toolbar">
-            <button class="primary" type="submit">Appliquer</button>
-            <button id="reset-size" type="button">Réinitialiser</button>
-          </div>
-          <p id="calibration-error" class="error" role="status" hidden></p>
-        </form>
-
-        <footer class="footer">
-          <button type="button" id="calibration-toggle" aria-controls="calibration-panel" aria-expanded="false">Calibrer</button>
-          <button type="button" id="exit">Quitter Révisions</button>
-        </footer>
-      </div>
     </main>
   `;
 
@@ -548,6 +573,7 @@
   let cameraStarting = false;
   let capturing = false;
   let photo = null;
+  let photoAttached = false;
   let photoURL = null;
   let calibrationSample = null;
   let layoutPending = false;
@@ -623,7 +649,7 @@
   function calculate() {
     const source = expression.value.trim();
     expression.blur();
-    app.scrollTop = 0;
+    get('calc').scrollTop = 0;
     try {
       const value = finite(compile(source, ['ans'])({ans}));
       ans = value;
@@ -912,7 +938,8 @@
     try {
       tool();
       showMessage(errorId, '');
-      app.scrollTop = 0;
+      form.closest('details').open = false;
+      get(mode).scrollTop = 0;
     } catch (error) {
       showMessage(errorId, error.message);
       get(errorId).scrollIntoView({block: 'nearest'});
@@ -1092,6 +1119,8 @@
 
   function selectMode(next) {
     if (!modes.includes(next)) return;
+    setScreenMenu(false);
+    if (!calibrationForm.hidden) closeCalibration();
     if (mode === 'camera' && next !== 'camera') stopCamera();
     if (next !== 'chat') dismissChatCamera?.();
     mode = next;
@@ -1110,6 +1139,9 @@
 
     const mainMode = mode === 'camera' || mode === 'chat' ? 'chat' : 'calc';
     get('calculator-tools').hidden = mainMode !== 'calc';
+    get('camera-open').hidden = mode !== 'chat';
+    get('chat-actions').hidden = mode !== 'chat';
+    get('camera-actions').hidden = mode !== 'camera';
     for (const button of shadow.querySelectorAll('[data-mode]')) {
       const target = button.dataset.mode;
       const active = target === 'calc' || target === 'chat' ? mainMode : mode;
@@ -1119,14 +1151,14 @@
     if (tools.has(mode)) renderTool(...tools.get(mode));
     if (mode === 'history') renderHistory();
     if (mode === 'chat') loadChat();
-    app.scrollTop = 0;
+    else get(mode).scrollTop = 0;
   }
 
   function updateCameraControls() {
     cameraVideo.hidden = !(stream || cameraStarting);
     get('camera-placeholder').hidden = Boolean(photo || (stream && !cameraVideo.paused));
-    get('camera-start').hidden = Boolean(stream || cameraStarting);
-    get('camera-start').textContent = photo ? 'Reprendre' : 'Activer la caméra';
+    get('camera-start').hidden = Boolean(photo || stream || cameraStarting);
+    get('camera-redo').hidden = !photo;
     get('camera-play').hidden = !stream || !cameraVideo.paused;
     get('camera-capture').hidden = Boolean(photo);
     get('camera-capture').disabled = !stream || capturing || cameraVideo.paused || cameraVideo.readyState < 2;
@@ -1147,6 +1179,7 @@
 
   function discardPhoto() {
     photo = null;
+    photoAttached = false;
     if (photoURL) URL.revokeObjectURL(photoURL);
     photoURL = null;
     cameraImage.hidden = true;
@@ -1161,7 +1194,7 @@
     photo = file;
     cameraImage.src = photoURL;
     cameraImage.hidden = false;
-    showMessage('camera-status', 'Vérifiez la photo avant de la joindre.');
+    showMessage('camera-status', '');
     updateCameraControls();
   }
 
@@ -1203,7 +1236,7 @@
     showMessage('camera-diagnostic', '');
     showCameraPermission(run);
     if (!navigator.mediaDevices?.getUserMedia) {
-      showMessage('camera-status', 'getUserMedia indisponible. Ouvrez chatgpt.com dans un onglet Safari ou utilisez l’appareil photo iOS.');
+      showMessage('camera-status', 'getUserMedia indisponible. Ouvrez chatgpt.com dans un onglet Safari ou utilisez l’appareil photo iOS dans le menu.');
       return;
     }
 
@@ -1323,7 +1356,7 @@
       if (run !== cameraRun) return;
       capturing = false;
       updateCameraControls();
-      showMessage('camera-status', 'La capture a échoué. Réessayez ou utilisez l’appareil photo iOS en plein écran.');
+      showMessage('camera-status', 'La capture a échoué. Réessayez ou ouvrez Appareil photo iOS dans le menu.');
     }
   }
 
@@ -1374,10 +1407,11 @@
       selectMode('chat');
       input.dispatchEvent(new frameWindow.Event('input', {bubbles: true, composed: true}));
       input.dispatchEvent(new frameWindow.Event('change', {bubbles: true}));
+      photoAttached = true;
       showMessage('chat-photo-status', 'Photo remise au sélecteur de ChatGPT. Vérifiez qu’elle apparaît dans le brouillon avant d’envoyer.');
     } catch {
       if (mode !== 'camera') selectMode('camera');
-      showMessage('camera-status', 'Le sélecteur de ChatGPT est indisponible. Ouvrez une conversation dans l’onglet ChatGPT ou enregistrez la photo et ajoutez-la manuellement.');
+      showMessage('camera-status', 'Le sélecteur de ChatGPT est indisponible. Ouvrez une conversation dans l’onglet ChatGPT ou enregistrez la photo depuis Menu et ajoutez-la manuellement.');
     }
   }
 
@@ -1434,8 +1468,8 @@
   function openChatCamera() {
     if (mode !== 'chat') return;
     selectMode('camera');
-    if (photo) {
-      showMessage('camera-status', 'Vérifiez la photo avant de la joindre.');
+    if (photo && !photoAttached) {
+      showMessage('camera-status', '');
     } else {
       startCamera();
     }
@@ -1445,10 +1479,12 @@
   get('chat-menu-camera').addEventListener('click', openChatCamera);
   get('chat-menu-close').addEventListener('click', () => dismissChatCamera?.());
   get('camera-start').addEventListener('click', startCamera);
+  get('camera-redo').addEventListener('click', startCamera);
   get('camera-play').addEventListener('click', playCamera);
   get('camera-capture').addEventListener('click', capturePhoto);
   get('camera-attach').addEventListener('click', attachPhoto);
   get('camera-native').addEventListener('click', () => {
+    setScreenMenu(false);
     stopCamera();
     showMessage('camera-status', '');
     cameraFile.click();
@@ -1470,6 +1506,20 @@
     if (button) selectMode(button.dataset.mode);
   });
 
+  function setScreenMenu(open) {
+    const menu = get('screen-menu');
+    menu.hidden = !open;
+    get('screen-menu-toggle').setAttribute('aria-expanded', String(open));
+    if (open) menu.scrollTop = 0;
+  }
+
+  get('screen-menu-toggle').addEventListener('click', () => {
+    const open = get('screen-menu').hidden;
+    if (!calibrationForm.hidden) closeCalibration();
+    setScreenMenu(open);
+  });
+  get('calibration-close').addEventListener('click', closeCalibration);
+
   function closeCalibration() {
     calibrationForm.hidden = true;
     calibrationForm.reset();
@@ -1483,6 +1533,7 @@
       closeCalibration();
       return;
     }
+    setScreenMenu(false);
     const {width, height} = display.getBoundingClientRect();
     calibrationSample = {width, height};
     calibrationForm.hidden = false;
@@ -1491,7 +1542,7 @@
       calibrationSample = null;
       showMessage('calibration-error', 'Revenez au zoom normal, puis rouvrez le calibrage.');
     }
-    calibrationForm.scrollIntoView({block: 'nearest'});
+    calibrationForm.scrollTop = 0;
   });
 
   calibrationForm.addEventListener('submit', event => {
@@ -1510,7 +1561,6 @@
     savePreferences();
     closeCalibration();
     resize();
-    app.scrollTop = 0;
   });
 
   get('reset-size').addEventListener('click', () => {
@@ -1519,7 +1569,6 @@
     savePreferences();
     closeCalibration();
     resize();
-    app.scrollTop = 0;
   });
 
   function openApp() {

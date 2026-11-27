@@ -9,7 +9,7 @@ Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose 
 3. Si une copie avait été installée manuellement, remplacer cette copie ou la désactiver si les deux apparaissent dans Userscripts.
 4. Recharger [chatgpt.com](https://chatgpt.com/) et toucher **Révisions**. Le calibrage et l’historique existants sont enregistrés localement sur chatgpt.com.
 
-Les boutons **Calculatrice** et **ChatGPT** sous l’écran restent accessibles pendant le défilement. Passer d’un mode à l’autre conserve le calcul en cours et la conversation ouverte.
+Les boutons **Calculatrice**, **ChatGPT** et **Menu** se trouvent dans le bandeau du cadre. **Menu** regroupe les outils secondaires, dont le calibrage. Les réglages des graphes, des suites et des statistiques s’ouvrent dans leurs vues et défilent à l’intérieur du cadre. Passer d’un mode à l’autre conserve le calcul en cours et la conversation ouverte.
 
 ## Mises à jour depuis Safari
 
@@ -19,11 +19,11 @@ Si la recherche de mises à jour échoue, rouvrir le lien d’installation dans 
 
 ## Caméra
 
-Dans le mode **ChatGPT**, ouvrir **+ → Caméra web · Atelier**. L’entrée s’ajoute au menu de pièces jointes lorsqu’il est repérable. Dans les autres variantes où le bouton **+** est repérable, elle s’affiche dans le cadre après le même appui. Si l’entrée n’apparaît pas, ouvrir **Si l’option caméra n’apparaît pas** sous le cadre. Autoriser Safari à accéder à la caméra lorsque l’iPhone le demande. Si la vidéo attend une interaction, toucher **Démarrer l’aperçu**. En cas de refus, ouvrir `chatgpt.com` dans Safari et vérifier **Menu de la page → Réglages du site web → Appareil photo**. Le panneau affiche l’état de l’autorisation lorsque Safari le communique et le nom de l’erreur éventuelle. [Réglages Safari](https://support.apple.com/guide/iphone/browse-the-web-privately-iphb01fc3c85/ios)
+Dans le mode **ChatGPT**, toucher **Caméra** dans le bandeau du cadre. L’entrée du menu **+** de ChatGPT reste une autre voie lorsqu’elle apparaît. Autoriser Safari à accéder à la caméra lorsque l’iPhone le demande. Si la vidéo attend une interaction, toucher **Démarrer l’aperçu**. En cas de refus, ouvrir `chatgpt.com` dans Safari et vérifier **Menu de la page → Réglages du site web → Appareil photo**. Le panneau affiche l’état de l’autorisation lorsque Safari le communique et le nom de l’erreur éventuelle. [Réglages Safari](https://support.apple.com/guide/iphone/browse-the-web-privately-iphb01fc3c85/ios)
 
-La caméra native du menu **+** et le bouton **Appareil photo iOS (plein écran)** ouvrent volontairement l’interface système. Safari gère cette interface et son affichage. La caméra intégrée utilise la résolution maximale annoncée pour la photo quand `ImageCapture` le permet, puis essaie une photo avec les réglages par défaut. Si la prise de photo est indisponible, elle capture une image à la résolution du flux vidéo. [Documentation WebKit](https://webkit.org/blog/16574/webkit-features-in-safari-18-4/)
+La caméra native du menu **+** et **Menu → Appareil photo iOS (plein écran)** ouvrent volontairement l’interface système. Safari gère cette interface et son affichage. La caméra intégrée utilise la résolution maximale annoncée pour la photo quand `ImageCapture` le permet, puis essaie une photo avec les réglages par défaut. Si la prise de photo est indisponible, elle capture une image à la résolution du flux vidéo. [Documentation WebKit](https://webkit.org/blog/16574/webkit-features-in-safari-18-4/)
 
-**Valider et joindre** remet le fichier au sélecteur de ChatGPT. Si le sélecteur est indisponible, **Enregistrer la photo** permet de l’ajouter depuis ChatGPT. L’aperçu est indépendant de la résolution du fichier. ChatGPT applique sa propre limite de taille et peut redimensionner l’image avant analyse. [Documentation OpenAI](https://help.openai.com/en/articles/8400551-chatgpt-image-inputs-faq)
+**Capturer** ouvre la vérification de la photo. **Joindre** remet le fichier au sélecteur et revient à la conversation. **Refaire** relance l’aperçu, et **Annuler** revient à la conversation. Si le sélecteur est indisponible, **Menu → Enregistrer la photo** permet de l’ajouter manuellement depuis ChatGPT. L’aperçu est indépendant de la résolution du fichier. ChatGPT applique sa propre limite de taille et peut redimensionner l’image avant analyse. [Documentation OpenAI](https://help.openai.com/en/articles/8400551-chatgpt-image-inputs-faq)
 
 ## Publier une version
 
