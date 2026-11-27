@@ -17,7 +17,11 @@ Si la recherche de mises à jour échoue, rouvrir le lien d’installation dans 
 
 ## Caméra
 
-Dans **ChatGPT → Appareil photo**, Safari demande l’autorisation d’accéder à la caméra. **Valider et joindre** remet le fichier au sélecteur de ChatGPT. Si le sélecteur est indisponible, **Enregistrer la photo** permet de l’ajouter depuis ChatGPT. L’aperçu est indépendant de la résolution du fichier. ChatGPT applique sa propre limite de taille et peut redimensionner l’image avant analyse. [Documentation OpenAI](https://help.openai.com/en/articles/8400551-chatgpt-image-inputs-faq)
+Dans **ChatGPT → Caméra intégrée**, autoriser Safari à accéder à la caméra. Si la vidéo attend une interaction, toucher **Démarrer l’aperçu**. En cas de refus, ouvrir `chatgpt.com` dans Safari et vérifier **Menu de la page → Réglages du site web → Appareil photo**. Le panneau affiche l’état de l’autorisation lorsque Safari le communique et le nom de l’erreur éventuelle. [Réglages Safari](https://support.apple.com/guide/iphone/browse-the-web-privately-iphb01fc3c85/ios)
+
+**Appareil photo iOS (plein écran)** ouvre volontairement l’interface système. Safari gère cette interface et son affichage. La caméra intégrée utilise la résolution maximale annoncée pour la photo quand `ImageCapture` le permet, puis essaie une photo avec les réglages par défaut. Si la prise de photo est indisponible, elle capture une image à la résolution du flux vidéo. [Documentation WebKit](https://webkit.org/blog/16574/webkit-features-in-safari-18-4/)
+
+**Valider et joindre** remet le fichier au sélecteur de ChatGPT. Si le sélecteur est indisponible, **Enregistrer la photo** permet de l’ajouter depuis ChatGPT. L’aperçu est indépendant de la résolution du fichier. ChatGPT applique sa propre limite de taille et peut redimensionner l’image avant analyse. [Documentation OpenAI](https://help.openai.com/en/articles/8400551-chatgpt-image-inputs-faq)
 
 ## Publier une version
 

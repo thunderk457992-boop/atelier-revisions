@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.0
+// @version      1.2.1
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -290,9 +290,15 @@
       #camera-video, #camera-photo {
         display: block; width: 100%; height: 100%; object-fit: contain;
       }
-      #camera-placeholder { display: grid; height: 100%; margin: 0; place-items: center; }
+      #camera-video { pointer-events: none; }
+      #camera-placeholder {
+        position: absolute; inset: 0; display: grid; margin: 0;
+        place-items: center; pointer-events: none; background: #101721;
+      }
       #camera-panel h2 { margin: 0 0 6px; font-size: 16px; }
-      #camera-status, #chat-photo-status { overflow-wrap: anywhere; }
+      #camera-panel .toolbar { margin: 0 0 8px; }
+      #camera-status, #camera-diagnostic, #chat-photo-status { overflow-wrap: anywhere; }
+      #camera-diagnostic { font-size: 13px; }
       #boot {
         position: absolute; isolation: isolate; inset: 0; display: grid; place-content: center; text-align: center;
         background: #132e27; color: #def2c9; pointer-events: none; z-index: 2;
@@ -376,7 +382,8 @@
             <p id="chat-message" role="status" hidden></p>
           </section>
           <section id="camera" class="view" aria-label="Aperçu photo pour ChatGPT" hidden>
-            <video id="camera-video" autoplay muted playsinline aria-label="Aperçu en direct" hidden></video>
+            <video id="camera-video" autoplay muted playsinline webkit-playsinline disablepictureinpicture
+              aria-label="Aperçu en direct" hidden></video>
             <img id="camera-photo" alt="Photo à joindre à ChatGPT" hidden>
             <p id="camera-placeholder">Aperçu de la caméra</p>
           </section>
@@ -446,7 +453,7 @@
           <p>Utilisez votre session ChatGPT. Si une connexion est demandée, ouvrez ChatGPT en plein écran.</p>
           <p id="chat-photo-status" role="status" hidden></p>
           <div class="toolbar">
-            <button id="camera-open" type="button" class="primary">Appareil photo</button>
+            <button id="camera-open" type="button" class="primary">Caméra intégrée</button>
             <button id="chat-full" type="button">Ouvrir en plein écran</button>
             <button id="chat-photo-save" type="button" hidden>Enregistrer la photo</button>
           </div>
@@ -454,17 +461,19 @@
 
         <div id="camera-panel" class="panel" hidden>
           <h2>Photo pour ChatGPT</h2>
-          <p id="camera-status" role="status" hidden></p>
-          <p id="camera-dimensions" hidden></p>
-          <input id="camera-file" type="file" accept="image/*" capture="environment" hidden>
           <div class="toolbar">
             <button id="camera-start" type="button" hidden>Activer la caméra</button>
-            <button id="camera-capture" type="button" class="primary" disabled hidden>Capturer</button>
+            <button id="camera-play" type="button" hidden>Démarrer l’aperçu</button>
+            <button id="camera-capture" type="button" class="primary" disabled>Capturer</button>
             <button id="camera-attach" type="button" class="primary" hidden>Valider et joindre</button>
-            <button id="camera-native" type="button">Appareil photo iOS</button>
             <button id="camera-save" type="button" hidden>Enregistrer la photo</button>
             <button id="camera-cancel" type="button">Annuler</button>
           </div>
+          <p id="camera-status" role="status" hidden></p>
+          <p id="camera-diagnostic" hidden></p>
+          <p id="camera-dimensions" hidden></p>
+          <input id="camera-file" type="file" accept="image/*" capture="environment" hidden>
+          <button id="camera-native" type="button">Appareil photo iOS (plein écran)</button>
         </div>
 
         <form id="calibration-panel" class="panel" aria-label="Calibrage de l’écran" hidden>
@@ -970,12 +979,13 @@
   }
 
   function updateCameraControls() {
-    cameraVideo.hidden = !stream;
-    get('camera-placeholder').hidden = Boolean(stream || photo);
+    cameraVideo.hidden = !(stream || cameraStarting);
+    get('camera-placeholder').hidden = Boolean(photo || (stream && !cameraVideo.paused));
     get('camera-start').hidden = Boolean(stream || cameraStarting);
     get('camera-start').textContent = photo ? 'Reprendre' : 'Activer la caméra';
-    get('camera-capture').hidden = !stream;
-    get('camera-capture').disabled = capturing || cameraVideo.readyState < 2;
+    get('camera-play').hidden = !stream || !cameraVideo.paused;
+    get('camera-capture').hidden = Boolean(photo);
+    get('camera-capture').disabled = !stream || capturing || cameraVideo.paused || cameraVideo.readyState < 2;
     get('camera-attach').hidden = !photo;
     get('camera-save').hidden = !photo;
     get('chat-photo-save').hidden = !photo;
@@ -1011,23 +1021,67 @@
     updateCameraControls();
   }
 
+  async function showCameraPermission(run) {
+    let state = 'non communiqué par Safari';
+    try {
+      const permission = await navigator.permissions?.query({name: 'camera'});
+      const labels = {denied: 'refusée', granted: 'accordée', prompt: 'à demander'};
+      state = labels[permission?.state] ?? state;
+    } catch {
+      // Des versions de Safari ne reconnaissent pas la permission caméra dans cette API.
+    }
+    if (run === cameraRun) showMessage('camera-diagnostic', `Autorisation caméra Safari : ${state}.`);
+  }
+
+  function showCameraError(stage, error, message) {
+    showMessage('camera-status', `${message} (${stage} · ${error?.name ?? 'Erreur inconnue'})`);
+  }
+
+  async function playCamera() {
+    if (!stream) return;
+    const run = cameraRun;
+    try {
+      await cameraVideo.play();
+      if (run === cameraRun) showMessage('camera-status', '');
+    } catch (error) {
+      if (run === cameraRun) {
+        showCameraError('video.play', error, 'Le flux est ouvert. Touchez Démarrer l’aperçu pour lancer la vidéo.');
+      }
+    } finally {
+      if (run === cameraRun) updateCameraControls();
+    }
+  }
+
   async function startCamera() {
     stopCamera();
     discardPhoto();
+    const run = cameraRun;
+    showMessage('camera-diagnostic', '');
+    showCameraPermission(run);
     if (!navigator.mediaDevices?.getUserMedia) {
-      showMessage('camera-status', 'L’aperçu en direct est indisponible. Utilisez Appareil photo iOS.');
+      showMessage('camera-status', 'getUserMedia indisponible. Ouvrez chatgpt.com dans un onglet Safari ou utilisez l’appareil photo iOS.');
       return;
     }
 
-    const run = cameraRun;
+    cameraVideo.playsInline = true;
+    cameraVideo.defaultMuted = true;
+    cameraVideo.muted = true;
     cameraStarting = true;
     showMessage('camera-status', 'Autorisez la caméra pour afficher l’aperçu.');
     updateCameraControls();
+    const media = navigator.mediaDevices;
+    const facingMode = {ideal: 'environment'};
     try {
-      const captured = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {facingMode: {ideal: 'environment'}, width: {ideal: 4096}, height: {ideal: 3072}},
-      });
+      let captured;
+      try {
+        captured = await media.getUserMedia({
+          audio: false, video: {facingMode, width: {ideal: 4096}, height: {ideal: 3072}},
+        });
+      } catch (error) {
+        if (run !== cameraRun) return;
+        if (!['OverconstrainedError', 'NotReadableError'].includes(error.name)) throw error;
+        captured = await media.getUserMedia({audio: false, video: {facingMode}});
+      }
       if (run !== cameraRun || document.hidden) {
         captured.getTracks().forEach(track => track.stop());
         if (run === cameraRun) pauseCamera();
@@ -1036,24 +1090,27 @@
 
       stream = captured;
       cameraStarting = false;
-      cameraVideo.srcObject = stream;
       for (const track of captured.getVideoTracks()) {
         track.addEventListener('ended', () => {
           if (run === cameraRun) pauseCamera();
         });
       }
       updateCameraControls();
-      await cameraVideo.play();
-      if (run === cameraRun) {
-        showMessage('camera-status', '');
-        updateCameraControls();
-      }
+      cameraVideo.srcObject = stream;
+      showCameraPermission(run);
+      await playCamera();
     } catch (error) {
       if (run !== cameraRun) return;
       stopCamera();
-      showMessage('camera-status', error.name === 'NotAllowedError'
-        ? 'Safari a refusé l’accès à la caméra. Utilisez Appareil photo iOS ou vérifiez l’autorisation du site.'
-        : 'L’aperçu en direct est indisponible. Utilisez Appareil photo iOS.');
+      showCameraPermission(cameraRun);
+      const messages = {
+        NotAllowedError: 'Accès refusé. Dans Safari sur chatgpt.com, ouvrez Menu de la page → Réglages du site web → Appareil photo et choisissez Autoriser.',
+        NotReadableError: 'La caméra est occupée ou inaccessible. Fermez les autres applications ou onglets qui l’utilisent, puis réessayez.',
+        NotFoundError: 'Safari ne trouve aucune caméra disponible.',
+        OverconstrainedError: 'Safari ne trouve aucun réglage vidéo compatible.',
+        SecurityError: 'Safari ou un réglage de sécurité bloque la caméra pour cette page.',
+      };
+      showCameraError('getUserMedia', error, messages[error.name] ?? 'L’aperçu intégré n’a pas pu démarrer. Réessayez depuis un onglet Safari.');
     }
   }
 
@@ -1062,9 +1119,30 @@
     if (mode === 'camera' && !photo) showMessage('camera-status', 'Caméra arrêtée.');
   }
 
+  async function takeFullResolutionPhoto(track, run) {
+    const camera = new window.ImageCapture(track);
+    const best = {};
+    try {
+      const {imageWidth, imageHeight} = await camera.getPhotoCapabilities();
+      if (imageWidth?.max > 0) best.imageWidth = imageWidth.max;
+      if (imageHeight?.max > 0) best.imageHeight = imageHeight.max;
+    } catch {
+      // L’appareil peut prendre une photo sans exposer les dimensions configurables.
+    }
+    if (run !== cameraRun) return;
+    if (Object.keys(best).length) {
+      try {
+        return await camera.takePhoto(best);
+      } catch {
+        if (run !== cameraRun) return;
+      }
+    }
+    return camera.takePhoto();
+  }
+
   async function capturePhoto() {
     const track = stream?.getVideoTracks()[0];
-    if (!track || capturing || cameraVideo.readyState < 2) return;
+    if (!track || capturing || cameraVideo.paused || cameraVideo.readyState < 2) return;
 
     const run = cameraRun;
     capturing = true;
@@ -1075,7 +1153,7 @@
       let blob;
       if (typeof window.ImageCapture === 'function') {
         try {
-          blob = await new window.ImageCapture(track).takePhoto();
+          blob = await takeFullResolutionPhoto(track, run);
         } catch {
           // Le flux vidéo reste disponible si la capture d’une photo native échoue.
         }
@@ -1101,7 +1179,7 @@
       if (run !== cameraRun) return;
       capturing = false;
       updateCameraControls();
-      showMessage('camera-status', 'La capture a échoué. Réessayez ou utilisez Appareil photo iOS.');
+      showMessage('camera-status', 'La capture a échoué. Réessayez ou utilisez l’appareil photo iOS en plein écran.');
     }
   }
 
@@ -1180,8 +1258,19 @@
     }
   }
 
-  cameraVideo.addEventListener('loadeddata', updateCameraControls);
-  cameraVideo.addEventListener('playing', updateCameraControls);
+  for (const event of ['loadeddata', 'playing', 'pause']) {
+    cameraVideo.addEventListener(event, updateCameraControls);
+  }
+  cameraVideo.addEventListener('webkitbeginfullscreen', () => {
+    if (!stream) return;
+    try {
+      cameraVideo.webkitExitFullscreen?.();
+    } catch {
+      // Certaines versions ne permettent de quitter le plein écran que via le bouton système.
+    }
+    stopCamera();
+    showMessage('camera-status', 'Safari a lancé la vidéo en plein écran. Quittez-le si nécessaire, puis réessayez dans un onglet Safari.');
+  });
   cameraImage.addEventListener('load', () => {
     if (photo) showMessage('camera-dimensions', `${cameraImage.naturalWidth} × ${cameraImage.naturalHeight} pixels`);
   });
@@ -1206,6 +1295,7 @@
     }
   });
   get('camera-start').addEventListener('click', startCamera);
+  get('camera-play').addEventListener('click', playCamera);
   get('camera-capture').addEventListener('click', capturePhoto);
   get('camera-attach').addEventListener('click', attachPhoto);
   get('camera-native').addEventListener('click', () => {
