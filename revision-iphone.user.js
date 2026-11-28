@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.28
+// @version      1.2.6.29
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.28';
+  const atelierVersion = '1.2.6.29';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -250,6 +250,7 @@
       .display {
         position: relative; margin: 0 auto; flex: none; overflow: hidden; width: 320px; height: 240px;
         background: #16352d; color: #e6f5db; box-shadow: 0 4px 16px #172e2526;
+        overscroll-behavior: none;
       }
       .display::after {
         content: ""; position: absolute; inset: 0; border: 1px solid #84aa87; pointer-events: none;
@@ -328,6 +329,7 @@
         touch-action: none; overscroll-behavior: none;
         -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
       }
+      .mode-switch, .chat-controls, .overlay-panel, .camera-feedback, #camera-preview { touch-action: manipulation; }
       #calc[data-math-demo] .calc-current-session { min-height: 100%; }
       .math-demo-operations {
         list-style: none; margin: 0; padding: 0 var(--calc-gutter);
@@ -1279,27 +1281,37 @@
 
   function enableModeSwipes(surface) {
     const passive = {passive: true};
+    const insideApp = surface === app;
+    const holdDelay = 650;
     const canSwipe = () => !app.hidden && (mode === 'calc' || mode === 'chat') &&
-      get('screen-menu').hidden && calibrationForm.hidden;
+      get('screen-menu').hidden && calibrationForm.hidden &&
+      (insideApp || surface.getSelection()?.isCollapsed !== false);
     let start = null;
 
     surface.addEventListener('touchstart', event => {
       start = null;
-      if (!canSwipe() || event.touches.length !== 1 || event.target.closest?.(swipeControlSelector)) return;
+      if (!canSwipe() || event.touches.length !== 1 || event.target.closest?.(swipeControlSelector) ||
+          (insideApp && !screen.contains(event.target))) return;
       const {identifier, clientX, clientY} = event.touches[0];
-      start = {identifier, x: clientX, y: clientY, mode};
+      start = {identifier, x: clientX, y: clientY, mode, time: performance.now(), moving: false};
     }, passive);
 
     surface.addEventListener('touchmove', event => {
       if (!start) return;
       // Suivre les contacts de la cible, y compris lors du passage du cadre à la page.
       const touch = event.targetTouches[0];
-      if (event.targetTouches.length !== 1 || touch.identifier !== start.identifier) {
+      if (event.touches.length !== 1 || event.targetTouches.length !== 1 || touch.identifier !== start.identifier) {
         start = null;
         return;
       }
       const vertical = Math.abs(touch.clientY - start.y);
-      if (vertical > 12 && vertical >= Math.abs(touch.clientX - start.x)) start = null;
+      const horizontal = Math.abs(touch.clientX - start.x);
+      if (vertical > 12 && vertical >= horizontal) {
+        start = null;
+      } else if (!start.moving && horizontal >= 12) {
+        if (performance.now() - start.time > holdDelay) start = null;
+        else start.moving = true;
+      }
     }, passive);
 
     surface.addEventListener('touchcancel', () => { start = null; }, passive);
@@ -1307,8 +1319,9 @@
       const gesture = start;
       start = null;
       const touch = event.changedTouches[0];
-      if (!gesture || !canSwipe() || mode !== gesture.mode || event.targetTouches.length ||
-          touch?.identifier !== gesture.identifier) return;
+      if (!gesture || !canSwipe() || mode !== gesture.mode || event.touches.length ||
+          event.changedTouches.length !== 1 || touch?.identifier !== gesture.identifier ||
+          (!gesture.moving && performance.now() - gesture.time > holdDelay)) return;
       const horizontal = touch.clientX - gesture.x;
       const vertical = Math.abs(touch.clientY - gesture.y);
       if (Math.abs(horizontal) < 48 || Math.abs(horizontal) < vertical * 1.5) return;
@@ -1317,43 +1330,76 @@
     }, passive);
   }
 
-  enableModeSwipes(screen);
+  enableModeSwipes(app);
 
-  function lockCalculatorTouch(event) {
-    if (mode !== 'calc' || app.hidden || !calibrationForm.hidden ||
-        !event.target.closest?.('#calc, .mode-switch') || !event.cancelable) return;
-    if (event.type === 'touchstart' && event.touches.length < 2) return;
-    if ((event.type === 'touchend' || event.type === 'contextmenu') &&
-        event.target.closest(swipeControlSelector)) return;
-
-    // Annuler le geste natif sans empêcher le détecteur de balayage de recevoir les événements.
-    event.preventDefault();
+  function isCalculatorTouch(target) {
+    return mode === 'calc' && calibrationForm.hidden && target.closest?.('#calc, .mode-switch');
   }
 
-  for (const type of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'contextmenu']) {
-    screen.addEventListener(type, lockCalculatorTouch, {capture: true, passive: false});
+  function atelierTouchPolicy(target) {
+    if (target.closest?.(swipeControlSelector)) return 'control';
+    if (target.closest?.('iframe')) return 'control';
+    if (target.closest?.('.overlay-panel, .camera-feedback')) return 'scroll';
+    return 'locked';
   }
 
-  let safariEdgeTouch = null;
-  app.addEventListener('touchstart', event => {
-    if (event.target !== app || event.touches.length !== 1) return;
-    const touch = event.touches[0];
-    const {left, right} = app.getBoundingClientRect();
-    // Un geste commencé au bord du fond reste disponible pour l’historique de Safari.
-    safariEdgeTouch = touch.clientX - left <= 20 || right - touch.clientX <= 20 ? touch.identifier : null;
-  }, {passive: true});
+  const atelierContacts = new Map();
+  let lockedMultitouch = false;
+  const cancelNativeTouch = {capture: true, passive: false};
 
-  app.addEventListener('touchmove', event => {
-    if (!event.cancelable || event.touches.length !== 1 ||
-        (event.target === app && event.touches[0].identifier === safariEdgeTouch) ||
-        event.target.closest?.('#calc, .overlay-panel, .camera-feedback, iframe') ||
-        event.target.closest?.(swipeControlSelector)) return;
-    event.preventDefault();
-  }, {passive: false});
+  function handleAtelierTouch(event) {
+    if (app.hidden) return;
+    const {type, touches, changedTouches} = event;
+    if (type === 'touchstart') {
+      if (touches.length === changedTouches.length) {
+        atelierContacts.clear();
+        lockedMultitouch = false;
+      }
+      const bounds = app.getBoundingClientRect();
+      for (const touch of changedTouches) {
+        const target = touch.target ?? event.target;
+        // Garder le geste de bord de Safari disponible en dehors du cadre.
+        const edge = target === app && (touch.clientX - bounds.left <= 20 || bounds.right - touch.clientX <= 20);
+        atelierContacts.set(touch.identifier, {
+          policy: edge ? 'edge' : atelierTouchPolicy(target),
+          calculator: Boolean(isCalculatorTouch(target)),
+        });
+      }
+    }
 
-  app.addEventListener('contextmenu', event => {
-    if (event.cancelable && !event.target.closest?.(swipeControlSelector)) event.preventDefault();
-  });
+    if (touches.length > 1 && [...atelierContacts.values()].some(contact => contact.calculator || contact.policy === 'locked')) {
+      lockedMultitouch = true;
+    }
+
+    const lockContact = Array.from(changedTouches).some(touch => {
+      const policy = atelierContacts.get(touch.identifier)?.policy ?? atelierTouchPolicy(event.target);
+      return policy === 'locked' || (type === 'touchend' && policy === 'scroll');
+    });
+    if (type !== 'touchcancel' && event.cancelable && (lockedMultitouch || lockContact)) event.preventDefault();
+
+    if (type === 'touchend' || type === 'touchcancel') {
+      for (const touch of changedTouches) atelierContacts.delete(touch.identifier);
+      if (!touches.length) {
+        atelierContacts.clear();
+        lockedMultitouch = false;
+      }
+    }
+  }
+
+  for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+    app.addEventListener(type, handleAtelierTouch, cancelNativeTouch);
+  }
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+    app.addEventListener(type, event => {
+      if (!app.hidden && event.cancelable && (lockedMultitouch || isCalculatorTouch(event.target) ||
+          atelierTouchPolicy(event.target) === 'locked')) event.preventDefault();
+    }, cancelNativeTouch);
+  }
+  for (const type of ['contextmenu', 'dblclick', 'selectstart', 'dragstart']) {
+    app.addEventListener(type, event => {
+      if (!app.hidden && event.cancelable && atelierTouchPolicy(event.target) !== 'control') event.preventDefault();
+    }, cancelNativeTouch);
+  }
 
   function updateCameraControls() {
     cameraVideo.hidden = !(stream || cameraStarting);
