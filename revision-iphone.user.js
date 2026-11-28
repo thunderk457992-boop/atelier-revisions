@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.32
+// @version      1.2.6.33
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.32';
+  const atelierVersion = '1.2.6.33';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -284,8 +284,10 @@
         position: absolute; width: 1px; height: 1px; overflow: hidden;
         clip-path: inset(50%); white-space: nowrap;
       }
-      .calc-battery {
-        display: none; position: relative; flex: none; margin-inline-start: 2px; width: 9px; height: 12px; padding: 1px;
+      #screen .calc-battery {
+        display: none; position: relative; flex: none; margin-inline-start: 2px;
+        width: 9px; height: 12px; min-height: 0; padding: 1px;
+        -webkit-appearance: none; appearance: none;
         border: 1px solid #e7b475; border-radius: 1px;
         background: linear-gradient(to top, #e94c4c 2px, transparent 2px) content-box;
       }
@@ -293,6 +295,7 @@
         content: ""; position: absolute; bottom: 100%; left: 1px; right: 1px;
         height: 2px; background: #e7b475; border-radius: 1px 1px 0 0;
       }
+      .calc-battery::after { content: ""; position: absolute; inset: -4px -5px -4px -12px; }
       .calc-workspace { display: flex; align-items: center; flex-wrap: wrap; }
       .calc-entry { position: relative; flex: 1 1 0; min-width: 0;
         --text-inset: var(--calc-gutter); font: inherit; }
@@ -500,7 +503,8 @@
               <span class="calc-mode-indicator" title="Balayer vers la gauche pour ouvrir ChatGPT">&nbsp;&nbsp;</span>
               <span class="calc-demo-indicator" title="Démonstration active" ${settings.mathDemoEnabled ? '' : 'hidden'}>&nbsp;&nbsp;&nbsp;&nbsp;</span>
             </div>
-            <span class="calc-battery" aria-hidden="true"></span>
+            <button id="calc-standby" class="calc-battery" type="button" aria-pressed="false"
+              aria-label="Mettre la calculatrice en veille dans 10 secondes" title="Mise en veille"></button>
           </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
             <div id="math-demo-results">
@@ -606,6 +610,7 @@
   const screen = get('screen');
   const expression = get('expression');
   const calcEdit = get('calc-edit');
+  const calcStandby = get('calc-standby');
   const calcWake = get('calc-wake');
   const caret = get('calc-caret');
   const caretTrack = get('calc-caret-track');
@@ -1267,7 +1272,10 @@
 
   function selectMode(next) {
     if (!modes.includes(next)) return;
-    if (mode === 'calc' && next !== 'calc') expression.blur();
+    if (mode === 'calc' && next !== 'calc') {
+      expression.blur();
+      clearCalculatorStandby();
+    }
     setScreenMenu(false);
     if (!calibrationForm.hidden) closeCalibration();
     if (mode === 'camera' && next !== 'camera') stopCamera();
@@ -1323,8 +1331,9 @@
 
     surface.addEventListener('touchstart', event => {
       start = null;
+      const standbyControl = event.target === calcWake || event.target === calcStandby;
       if (!canSwipe() || event.touches.length !== 1 ||
-          (event.target !== calcWake && event.target.closest?.(swipeControlSelector)) ||
+          (!standbyControl && event.target.closest?.(swipeControlSelector)) ||
           (insideApp && !screen.contains(event.target))) return;
       const {identifier, clientX, clientY} = event.touches[0];
       start = {identifier, x: clientX, y: clientY, mode, time: performance.now(), moving: false};
@@ -1366,29 +1375,40 @@
 
   enableModeSwipes(app);
 
-  const calcIdleDelay = 10_000;
+  const calcStandbyDelay = 10_000;
   const calcDoubleTapDelay = 450;
-  let calcIdleTimer;
+  let calcStandbyTimer = null;
   let firstWakeTap = null;
 
   function clearCalculatorStandby() {
+    window.clearTimeout(calcStandbyTimer);
+    calcStandbyTimer = null;
+    calcStandby.setAttribute('aria-pressed', 'false');
     calcWake.hidden = true;
     display.removeAttribute('data-calc-standby');
     firstWakeTap = null;
   }
 
-  function syncCalculatorStandby() {
-    window.clearTimeout(calcIdleTimer);
-    if (app.hidden || calculatorView.hidden || !calibrationForm.hidden || document.hidden) {
-      clearCalculatorStandby();
-    } else if (calcWake.hidden) {
-      calcIdleTimer = window.setTimeout(() => {
-        expression.blur();
-        display.setAttribute('data-calc-standby', '');
-        calcWake.hidden = false;
-      }, calcIdleDelay);
-    }
+  function canEnterCalculatorStandby() {
+    return calcWake.hidden && !app.hidden && !calculatorView.hidden && calibrationForm.hidden && !document.hidden;
   }
+
+  calcStandby.addEventListener('click', () => {
+    if (!canEnterCalculatorStandby()) return;
+    if (calcStandbyTimer !== null) {
+      clearCalculatorStandby();
+      return;
+    }
+    calcStandby.setAttribute('aria-pressed', 'true');
+    calcStandbyTimer = window.setTimeout(() => {
+      calcStandbyTimer = null;
+      calcStandby.setAttribute('aria-pressed', 'false');
+      if (!canEnterCalculatorStandby()) return;
+      expression.blur();
+      display.setAttribute('data-calc-standby', '');
+      calcWake.hidden = false;
+    }, calcStandbyDelay);
+  });
 
   calcWake.addEventListener('click', event => {
     const now = performance.now();
@@ -1398,24 +1418,15 @@
       return;
     }
     clearCalculatorStandby();
-    syncCalculatorStandby();
     if (event.detail === 0) calcEdit.focus({preventScroll: true});
   });
   for (const type of ['touchmove', 'touchcancel']) {
     calcWake.addEventListener(type, () => { firstWakeTap = null; }, {passive: true});
   }
-  for (const type of ['pointerdown', 'touchstart', 'click', 'focusin', 'input', 'keydown', 'wheel']) {
-    screen.addEventListener(type, () => {
-      if (calcWake.hidden) syncCalculatorStandby();
-    }, {passive: true});
-  }
-  const calcStandbyVisibility = new MutationObserver(syncCalculatorStandby);
-  for (const view of [app, calculatorView, calibrationForm]) {
-    calcStandbyVisibility.observe(view, {attributes: true, attributeFilter: ['hidden']});
-  }
-  document.addEventListener('visibilitychange', syncCalculatorStandby);
-  window.addEventListener('pagehide', () => window.clearTimeout(calcIdleTimer));
-  window.addEventListener('pageshow', syncCalculatorStandby);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearCalculatorStandby();
+  });
+  window.addEventListener('pagehide', clearCalculatorStandby);
 
   function isCalculatorTouch(target) {
     return mode === 'calc' && calibrationForm.hidden && target.closest?.('#calc, .mode-switch, #calc-wake');
@@ -2282,6 +2293,7 @@
   }
 
   function openCalibration(standalone = false) {
+    clearCalculatorStandby();
     expression.blur();
     setScreenMenu(false);
     const {width, height} = display.getBoundingClientRect();
@@ -2344,6 +2356,7 @@
   }
 
   function closeApp() {
+    clearCalculatorStandby();
     expression.blur();
     window.clearInterval(routeWatcher);
     disconnectChatCamera?.();
