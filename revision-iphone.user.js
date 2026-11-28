@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.18
+// @version      1.2.6.19
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.18';
+  const atelierVersion = '1.2.6.19';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -311,11 +311,6 @@
         color: #314d73; font: 17px/1.12 'Atelier VT323', monospace; }
       #calc-note:empty { display: none; }
       #calc[data-math-demo] { display: flex; flex-direction: column; }
-      #math-demo-caption {
-        display: none; margin-inline-end: 7px; color: #314d73;
-        font: 14px/1 'Atelier VT323', monospace;
-      }
-      .calc-workspace:has(#expression:placeholder-shown):not(:focus-within) #math-demo-caption:not(:empty) { display: block; }
       #calc[data-math-demo] #math-demo-results {
         flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
       }
@@ -443,13 +438,12 @@
                 <div class="calc-workspace">
                   <div class="calc-entry">
                     <input id="expression" type="text" autocomplete="off" spellcheck="false" maxlength="260"
-                      enterkeyhint="done" aria-describedby="calc-note" placeholder=" ">
+                      enterkeyhint="done" aria-describedby="calc-note">
                     <div id="calc-caret-track" aria-hidden="true">
                       <span id="calc-caret-measure"></span><span id="calc-caret" hidden></span>
                     </div>
                   </div>
                   <output id="answer" for="expression" aria-live="polite"></output>
-                  <span id="math-demo-caption"></span>
                   <p class="screen-note" id="calc-note"></p>
                 </div>
               </div>
@@ -746,7 +740,6 @@
     ][row % 5];
   }
 
-  const mathDemoCaption = get('math-demo-caption');
   const mathDemoResults = get('math-demo-results');
   const mathDemoOperations = get('math-demo-operations');
   const mathDemoArchive = get('math-demo-archive');
@@ -814,10 +807,7 @@
 
   function appendDemoOperation() {
     const following = mathDemoResults.scrollHeight - mathDemoResults.scrollTop - mathDemoResults.clientHeight <= 4;
-    const series = Math.floor(demoIndex / mathDemoSeriesLength) % mathDemoSeriesCount;
-    const row = demoIndex % mathDemoSeriesLength;
     mathDemoOperations.append(demoOperationItem(demoIndex++));
-    mathDemoCaption.textContent = `Série ${series + 1} · ${row + 1}/${mathDemoSeriesLength}`;
     if (following || shadow.activeElement === expression) mathDemoResults.scrollTop = mathDemoResults.scrollHeight;
     try {
       if (demoIndex > loadDemoProgress()) localStorage.setItem(demoStorageKey, String(demoIndex));
