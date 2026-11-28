@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.30
+// @version      1.2.6.31
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.30';
+  const atelierVersion = '1.2.6.31';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -295,6 +295,7 @@
         -webkit-appearance: none; appearance: none;
         background: transparent; color: inherit; font: inherit; direction: ltr;
       }
+      #expression:disabled { pointer-events: none; opacity: 1; -webkit-text-fill-color: currentColor; }
       #expression[data-square-caret] { caret-color: transparent; }
       #calc-caret-track {
         position: absolute; inset: 0 var(--text-inset);
@@ -430,6 +431,10 @@
       #display:not([data-screen="camera"]) .mode-switch [data-mode],
       #display[data-screen="calc"] #screen-menu-toggle { display: none; }
       #display[data-screen="calc"] .calc-status { display: flex; gap: 7px; }
+      #screen #calc-edit {
+        min-height: 0; margin: -2px -3px; padding: 2px 3px; border: 0; border-radius: 0;
+        -webkit-appearance: none; appearance: none; background: transparent; color: inherit; font: inherit;
+      }
       #display[data-screen="calc"] .calc-signature {
         display: flex; align-items: center; gap: 4px; margin-inline-start: auto;
         color: #e6edf7; font-size: 12.5px; line-height: 1;
@@ -477,7 +482,8 @@
               <span id="calc-auto-status" title="Format d’affichage automatique">AUTO</span>
               <span title="Calcul dans les réels">RÉEL</span>
               <span id="unit-label"></span>
-              <span title="Présentation mathématique">MP</span>
+              <button type="button" id="calc-edit" aria-label="MP — Saisir un calcul" aria-controls="expression"
+                title="Saisir un calcul">MP</button>
             </div>
             <button type="button" data-mode="chat" aria-pressed="false" aria-label="ChatGPT" title="Ouvrir ChatGPT">IA</button>
             <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
@@ -498,7 +504,7 @@
                 <label for="expression" class="calc-expression-label">Calcul scientifique</label>
                 <div class="calc-workspace">
                   <div class="calc-entry">
-                    <input id="expression" type="text" autocomplete="off" spellcheck="false" maxlength="260"
+                    <input id="expression" type="text" disabled autocomplete="off" spellcheck="false" maxlength="260"
                       enterkeyhint="done" aria-describedby="calc-note">
                     <div id="calc-caret-track" aria-hidden="true">
                       <span id="calc-caret-measure"></span><span id="calc-caret" hidden></span>
@@ -590,6 +596,7 @@
   const display = get('display');
   const screen = get('screen');
   const expression = get('expression');
+  const calcEdit = get('calc-edit');
   const caret = get('calc-caret');
   const caretTrack = get('calc-caret-track');
   const caretMeasure = get('calc-caret-measure');
@@ -1070,6 +1077,18 @@
   }
 
   expression.addEventListener('input', queueCaret);
+  expression.addEventListener('blur', () => {
+    expression.disabled = true;
+    composing = false;
+  });
+  calcEdit.addEventListener('click', () => {
+    if (app.hidden || mode !== 'calc' || !calibrationForm.hidden) return;
+    // Le clavier iOS exige que le champ soit activé et focalisé pendant la commande utilisateur.
+    expression.disabled = false;
+    expression.focus({preventScroll: true});
+    if (shadow.activeElement !== expression) expression.disabled = true;
+  });
+  window.addEventListener('pagehide', () => expression.blur());
   for (const event of ['click', 'focus', 'blur', 'select', 'keyup', 'scroll', 'selectionchange']) {
     expression.addEventListener(event, queueCaret);
   }
@@ -1088,6 +1107,9 @@
     if (event.key === 'Enter') {
       event.preventDefault();
       calculate();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      calcEdit.focus({preventScroll: true});
     }
   });
 
@@ -1235,6 +1257,7 @@
 
   function selectMode(next) {
     if (!modes.includes(next)) return;
+    if (mode === 'calc' && next !== 'calc') expression.blur();
     setScreenMenu(false);
     if (!calibrationForm.hidden) closeCalibration();
     if (mode === 'camera' && next !== 'camera') stopCamera();
@@ -1336,12 +1359,7 @@
     return mode === 'calc' && calibrationForm.hidden && target.closest?.('#calc, .mode-switch');
   }
 
-  function isIdleCalculatorInput(target) {
-    return target === expression && isCalculatorTouch(target) && shadow.activeElement !== expression;
-  }
-
   function atelierTouchPolicy(target) {
-    if (isIdleCalculatorInput(target)) return 'locked';
     if (target.closest?.(swipeControlSelector)) return 'control';
     if (target.closest?.('iframe')) return 'control';
     if (target.closest?.('.overlay-panel, .camera-feedback')) return 'scroll';
@@ -1351,8 +1369,6 @@
   const atelierContacts = new Map();
   let lockedMultitouch = false;
   const cancelNativeTouch = {capture: true, passive: false};
-  const editHoldDelay = 450;
-  const editMoveLimit = 12;
 
   function handleAtelierTouch(event) {
     if (app.hidden) return;
@@ -1367,13 +1383,9 @@
         const target = touch.target ?? event.target;
         // Garder le geste de bord de Safari disponible en dehors du cadre.
         const edge = target === app && (touch.clientX - bounds.left <= 20 || bounds.right - touch.clientX <= 20);
-        const editStart = touches.length === 1 && isIdleCalculatorInput(target)
-          ? {x: touch.clientX, y: touch.clientY, time: performance.now()}
-          : null;
         atelierContacts.set(touch.identifier, {
           policy: edge ? 'edge' : atelierTouchPolicy(target),
           calculator: Boolean(isCalculatorTouch(target)),
-          editStart,
         });
       }
     }
@@ -1387,19 +1399,6 @@
       return policy === 'locked' || (type === 'touchend' && policy === 'scroll');
     });
     if (type !== 'touchcancel' && event.cancelable && (lockedMultitouch || lockContact)) event.preventDefault();
-
-    for (const touch of changedTouches) {
-      const contact = atelierContacts.get(touch.identifier);
-      const start = contact?.editStart;
-      if (!start) continue;
-      if (lockedMultitouch || Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > editMoveLimit) {
-        contact.editStart = null;
-      } else if (type === 'touchend' && !touches.length && performance.now() - start.time >= editHoldDelay &&
-          isIdleCalculatorInput(expression)) {
-        // Safari doit recevoir le focus pendant le relâchement pour ouvrir le clavier logiciel.
-        expression.focus({preventScroll: true});
-      }
-    }
 
     if (type === 'touchend' || type === 'touchcancel') {
       for (const touch of changedTouches) atelierContacts.delete(touch.identifier);
@@ -2221,6 +2220,7 @@
   }
 
   function openCalibration(standalone = false) {
+    expression.blur();
     setScreenMenu(false);
     const {width, height} = display.getBoundingClientRect();
     calibrationSample = {width, height};
@@ -2282,6 +2282,7 @@
   }
 
   function closeApp() {
+    expression.blur();
     window.clearInterval(routeWatcher);
     disconnectChatCamera?.();
     disconnectChatReading?.();

@@ -11,7 +11,7 @@ Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose 
 
 Dans le bandeau de la calculatrice, **AUTO** indique le format d’affichage automatique. **RAD** est l’unité d’angle par défaut et le bandeau reflète le réglage enregistré. **MP** désigne la présentation mathématique. L’icône de batterie est illustrative. **Δi** signale le passage à ChatGPT par balayage. Le calcul en cours et la conversation ouverte restent accessibles après chaque basculement.
 
-Pour saisir un calcul scientifique, maintenir un doigt immobile sur la ligne du curseur environ une demi-seconde, puis relâcher. Écrire l’expression et valider avec la touche de retour du clavier iOS. Par exemple, `ln(exp(2)) + sqrt(9)` donne `5`.
+Pour saisir un calcul scientifique, toucher **MP** dans le bandeau ou activer cette commande au clavier. Le lecteur d’écran la présente comme « MP — Saisir un calcul ». Écrire l’expression et valider avec la touche de retour du clavier iOS. Par exemple, `ln(exp(2)) + sqrt(9)` donne `5`.
 
 Pour ajuster la taille du cadre, ouvrir le [calibrage de l’écran](https://chatgpt.com/#revision-calibrage) dans Safari. Cette adresse affiche uniquement le formulaire de calibrage quand Atelier Révisions est actif.
 
