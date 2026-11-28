@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.12
+// @version      1.2.6.13
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.12';
+  const atelierVersion = '1.2.6.13';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -270,7 +270,7 @@
         height: 4px; background: #ffad42; border-radius: 1px 1px 0 0;
       }
       .calc-workspace { display: flex; align-items: center; flex-wrap: wrap; padding: 0 4px; }
-      #screen #calc-settings-toggle {
+      #screen .calc-workspace button {
         flex: none; min-height: 26px; padding: 0 6px; border: 0; background: transparent;
         color: #314d73; font: 15px/1 'Atelier VT323', monospace;
         text-decoration: underline; text-underline-offset: 2px;
@@ -381,17 +381,12 @@
       }
       .mode-switch button { flex: 0 0 auto; font-weight: 600; }
       #screen-menu-toggle { margin-inline-start: auto; }
-      .calc-auto-label { display: none; }
       #display[data-screen="calc"] .mode-switch {
         align-items: center; justify-content: space-between; gap: 2px; padding: 2px 6px 2px 7px;
         background: #385a91; color: #fff; font: 16px/1 'Atelier VT323', monospace;
       }
-      #display[data-screen="calc"] .mode-switch button {
-        min-height: 22px; padding: 0 2px; border: 0; background: transparent; color: inherit; font: inherit;
-      }
-      #display[data-screen="calc"] .mode-switch [data-mode="calc"],
+      #display[data-screen="calc"] .mode-switch [data-mode],
       #display[data-screen="calc"] #screen-menu-toggle { display: none; }
-      #display[data-screen="calc"] .calc-auto-label { display: inline; }
       #display[data-screen="calc"] .calc-status { display: contents; }
       #display[data-screen="calc"] .calc-battery { display: block; }
       #display:not([data-screen="chat"]) #chat-reading-toggle { display: none; }
@@ -437,13 +432,12 @@
             <div class="calc-status">
               <span title="Notation normale">NORMAL</span>
               <span title="Précision flottante">FLOTT</span>
-            </div>
-            <button type="button" data-mode="chat" aria-pressed="false" aria-label="ChatGPT" title="Ouvrir ChatGPT"><span class="calc-auto-label">AUTO · </span>IA</button>
-            <div class="calc-status">
+              <span id="calc-auto-status" title="Format d’affichage automatique">AUTO</span>
               <span title="Calcul dans les réels">RÉEL</span>
               <span id="unit-label"></span>
               <span title="Présentation mathématique">MP</span>
             </div>
+            <button type="button" data-mode="chat" aria-pressed="false" aria-label="ChatGPT" title="Ouvrir ChatGPT">IA</button>
             <button type="button" id="camera-open" class="primary" hidden>Caméra</button>
             <button type="button" id="chat-reading-toggle" hidden>Lecture</button>
             <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
@@ -460,6 +454,7 @@
                 </div>
               </div>
               <output id="answer" for="expression" aria-live="polite"></output>
+              <button type="button" data-mode="chat" aria-pressed="false">ChatGPT</button>
               <button id="calc-settings-toggle" type="button" aria-controls="screen-menu" aria-expanded="false">Réglages</button>
               <p class="screen-note" id="calc-note"></p>
             </div>
@@ -2015,6 +2010,11 @@
     const button = event.target.closest('[data-mode]');
     if (button) selectMode(button.dataset.mode);
   });
+
+  get('calc-auto-status').addEventListener('touchend', event => {
+    // Safari peut rediriger le clic tactile vers le champ voisin.
+    if (event.cancelable) event.preventDefault();
+  }, {passive: false});
 
   function setScreenMenu(open) {
     const menu = get('screen-menu');
