@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.9
+// @version      1.2.6.10
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,12 +20,12 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.9';
+  const atelierVersion = '1.2.6.10';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
   const target = { width: 57, height: 43 };
-  const defaults = { width: 342, height: 258, unit: 'DEG', history: [], mathDemoEnabled: true, mathDemoChapter: 'logarithmes' };
+  const defaults = { width: 342, height: 258, unit: 'RAD', history: [], mathDemoEnabled: true, mathDemoChapter: 'logarithmes' };
   const storageKey = 'atelier-revisions-iphone.v1';
   const activeAttribute = 'data-atelier-revisions-active';
   const shortcut = '#revision';
@@ -52,7 +52,7 @@
       return {
         width: within(saved.width, 80, 1200) ? saved.width : defaults.width,
         height: within(saved.height, 80, 1200) ? saved.height : defaults.height,
-        unit: saved.unit === 'RAD' ? 'RAD' : 'DEG',
+        unit: saved.unit === 'DEG' ? 'DEG' : defaults.unit,
         history: Array.isArray(saved.history) ? saved.history.filter(row =>
           row && typeof row.expression === 'string' && Number.isFinite(row.value)).slice(0, 60) : [],
         mathDemoEnabled: typeof saved.mathDemoEnabled === 'boolean' ? saved.mathDemoEnabled : defaults.mathDemoEnabled,
@@ -248,6 +248,7 @@
         position: absolute; top: 0; left: 0; width: 320px; height: 240px; transform-origin: top left;
         --screen-bar: 32px;
       }
+      #display[data-screen="calc"] #screen { --screen-bar: 26px; }
       #screen button { min-height: 27px; padding: 2px 7px; font-size: 12px; border-radius: 5px; }
       .view, .overlay-panel {
         position: absolute; inset: var(--screen-bar) 0 0; overflow: auto; overscroll-behavior: contain;
@@ -257,17 +258,16 @@
       #display[data-screen="calc"]::after { border-color: #8e9cba; }
       #calc { background: #f1f6ff; color: #142f51; font-family: 'Atelier VT323', monospace; }
       .calc-status {
-        position: sticky; top: 0; z-index: 1;
-        display: flex; align-items: center; gap: 7px;
-        min-height: 26px; padding: 1px 6px 1px 8px; background: #385a91; color: #fff;
-        font-size: 16px; line-height: 1; text-transform: uppercase;
+        display: none; align-items: center; gap: 6px;
+        font: 16px/1 'Atelier VT323', monospace; white-space: nowrap;
       }
+      .calc-status-end { margin-inline-end: auto; }
       .calc-expression-label {
         position: absolute; width: 1px; height: 1px; overflow: hidden;
         clip-path: inset(50%); white-space: nowrap;
       }
       .calc-battery {
-        position: relative; flex: none; margin-inline-start: auto; width: 11px; height: 15px; padding: 1px;
+        display: none; position: relative; flex: none; margin-inline-start: 2px; width: 11px; height: 15px; padding: 1px;
         border: 2px solid #ffad42; border-radius: 2px;
         background: #77d94d content-box;
       }
@@ -394,8 +394,23 @@
         display: flex; align-items: stretch; gap: 3px; padding: 2px 3px;
         background: #ecefe5;
       }
-      .mode-switch button { flex: 1 1 auto; min-width: 0; font-weight: 600; }
-      #display[data-screen="calc"] #screen-menu-toggle { flex: 0 0 auto; padding-inline: 10px; }
+      .mode-switch button { flex: 0 0 auto; font-weight: 600; }
+      #screen-menu-toggle { margin-inline-start: auto; }
+      .calc-auto-label { display: none; }
+      #display[data-screen="calc"] .mode-switch {
+        align-items: center; gap: 4px; padding: 2px 6px 2px 7px; background: #385a91; color: #fff;
+      }
+      #display[data-screen="calc"] .mode-switch button { min-height: 22px; padding: 1px 5px; }
+      #display[data-screen="calc"] .mode-switch [data-mode="calc"] { display: none; }
+      #display[data-screen="calc"] .mode-switch [data-mode="chat"] {
+        padding-inline: 3px; background: transparent; border-color: #b6c8e1;
+        color: #fff; font: 16px/1 'Atelier VT323', monospace;
+      }
+      #display[data-screen="calc"] .calc-auto-label { display: inline; }
+      #display[data-screen="calc"] .mode-ai-label { color: #d4f1b8; font-size: 11px; }
+      #display[data-screen="calc"] .calc-status { display: flex; }
+      #display[data-screen="calc"] .calc-battery { display: block; }
+      #display[data-screen="calc"] #screen-menu-toggle { margin-inline-start: 0; }
       #display:not([data-screen="chat"]) #chat-reading-toggle { display: none; }
       .mode-switch [data-mode="calc"][aria-pressed="true"] {
         background: #385a91; color: #fff; border-color: #385a91;
@@ -436,20 +451,23 @@
         <div id="screen">
           <nav class="mode-switch" aria-label="Mode principal">
             <button type="button" data-mode="calc" aria-pressed="true">Calculatrice</button>
-            <button type="button" data-mode="chat" aria-pressed="false">ChatGPT</button>
+            <div class="calc-status">
+              <span title="Notation normale">NORMAL</span>
+              <span title="Précision flottante">FLOTT</span>
+            </div>
+            <button type="button" data-mode="chat" aria-pressed="false" aria-label="ChatGPT" title="Ouvrir ChatGPT"><span class="calc-auto-label">AUTO</span> <span class="mode-ai-label">IA</span></button>
+            <div class="calc-status calc-status-end">
+              <span title="Calcul dans les réels">RÉEL</span>
+              <span id="unit-label"></span>
+              <span title="Présentation mathématique">MP</span>
+            </div>
             <button type="button" id="camera-open" class="primary" hidden>Caméra</button>
             <button type="button" id="chat-reading-toggle" hidden>Lecture</button>
             <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
+            <span class="calc-battery" aria-hidden="true"></span>
           </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
-            <div class="calc-status">
-              <label for="expression" class="calc-expression-label">Calcul scientifique</label>
-              <span title="Notation normale">NORMAL</span>
-              <span title="Précision flottante">FLOTT</span>
-              <span title="Calcul dans les réels">RÉEL</span>
-              <span id="unit-label"></span>
-              <span class="calc-battery" aria-hidden="true"></span>
-            </div>
+            <label for="expression" class="calc-expression-label">Calcul scientifique</label>
             <div class="calc-workspace">
               <div class="calc-entry">
                 <input id="expression" type="text" autocomplete="off" spellcheck="false" maxlength="260"
