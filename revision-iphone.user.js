@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6
+// @version      1.2.6.1
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -1388,6 +1388,70 @@
     }
   }
 
+  const attachmentEditorSelector = 'textarea:not([readonly]):not(:disabled), [contenteditable="true"], [contenteditable="plaintext-only"]';
+  const attachmentComposerContainer = 'form, [data-testid="composer"], [data-mobile-composer], #composer-background';
+  const attachmentEditorLabel = /^(?:demander a chatgpt|demandez a chatgpt|ecrivez a chatgpt|poser une question a chatgpt|posez une question a chatgpt|discussion avec chatgpt|message a chatgpt|ask chatgpt|message chatgpt|chat with chatgpt)(?:[ .!?…]|$)/iu;
+
+  function findAttachmentComposer(doc) {
+    function visible(editor) {
+      return !editor.closest('[hidden], [aria-hidden="true"], [aria-disabled="true"], [inert]') &&
+        editor.getClientRects().length && doc.defaultView.getComputedStyle(editor).visibility === 'visible';
+    }
+
+    for (const match of doc.querySelectorAll(composerSelector)) {
+      if (match.matches(attachmentEditorSelector) && visible(match)) return match;
+      const child = [...match.querySelectorAll(attachmentEditorSelector)].find(visible);
+      if (child) return child;
+    }
+
+    const editors = [...doc.querySelectorAll(attachmentEditorSelector)].filter(visible);
+    const labeled = editors.filter(editor => {
+      const labels = [
+        editor.getAttribute('aria-label'),
+        editor.getAttribute('placeholder'),
+        editor.getAttribute('data-placeholder'),
+        editor.querySelector('[data-placeholder]')?.getAttribute('data-placeholder'),
+      ];
+      return labels.some(label => label && attachmentEditorLabel.test(label.normalize('NFD').replace(/\p{M}/gu, '').trim()));
+    });
+    if (labeled.length === 1) return labeled[0];
+    const scoped = (labeled.length ? labeled : editors).filter(editor =>
+      editor.closest(attachmentComposerContainer)?.querySelector(chatPlusSelector));
+    return scoped.length === 1 ? scoped[0] : null;
+  }
+
+  function attachmentDocumentURL(doc) {
+    try {
+      const url = new URL(doc?.URL);
+      return url.origin === location.origin ? url.href : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function getAttachmentContext(signal) {
+    // Certaines interfaces remontent le champ après le retour au mode ChatGPT.
+    let unavailable;
+    for (let attempt = 0; attempt < 9 && !signal.aborted; attempt++) {
+      let doc;
+      try {
+        doc = chatFrame?.contentDocument;
+      } catch {
+        // Safari peut refuser l’accès à un cadre qui a changé d’origine.
+      }
+      const url = attachmentDocumentURL(doc);
+      if (!doc) unavailable = 'Atelier ne peut pas lire le document ChatGPT dans le cadre.';
+      else if (!url) unavailable = 'La page intégrée n’est pas accessible comme page chatgpt.com.';
+      else {
+        const composer = findAttachmentComposer(doc);
+        if (composer) return {doc, url, composer};
+        unavailable = 'Le champ de saisie ChatGPT n’a pas été reconnu dans le cadre.';
+      }
+      if (attempt < 8) await new Promise(resolve => window.setTimeout(resolve, 150));
+    }
+    return {unavailable};
+  }
+
   function composerPhotoInput(doc, composer, file) {
     const mobilePickers = ['photos', 'files'].map(source =>
       doc.querySelector(`input[type="file"][data-octane-native-image-picker-source="${source}"]`));
@@ -1399,8 +1463,8 @@
       'input[type="file"]#file-upload',
       'input[type="file"][data-testid="file-upload-input"]',
     ].join(','));
-    const form = composer.closest('form');
-    const nearby = form?.querySelectorAll('input[type="file"]') ?? [];
+    const container = composer.closest(attachmentComposerContainer);
+    const nearby = container?.querySelectorAll('input[type="file"]') ?? [];
     const name = file.name.toLowerCase();
     const type = file.type.toLowerCase();
     return [...mobilePickers, ...known, ...nearby].find(input => {
@@ -1454,8 +1518,7 @@
   }
 
   function visiblePhotoPreviews(composer, name) {
-    const root = composer.closest('form') ??
-      composer.closest('[data-testid="composer"], [data-mobile-composer]') ?? composer.parentElement;
+    const root = composer.closest(attachmentComposerContainer) ?? composer.parentElement;
     const candidates = root.querySelectorAll([
       'img[alt]', '[data-file-name]', '[data-filename]',
       '[data-testid*="attachment" i]', '[data-mobile-composer-attachment]',
@@ -1489,11 +1552,11 @@
       }
       function cancel() { finish(false); }
       function inspect() {
-        if (signal.aborted || chatFrame?.contentDocument !== doc || currentChatURL() !== url) {
+        if (signal.aborted || chatFrame?.contentDocument !== doc || attachmentDocumentURL(doc) !== url) {
           cancel();
           return;
         }
-        const composer = doc.querySelector(composerSelector);
+        const composer = findAttachmentComposer(doc);
         if (!composer) return;
         const previews = visiblePhotoPreviews(composer, name);
         if (previews.length <= before.size) return;
@@ -1537,11 +1600,10 @@
     showMessage('chat-photo-status', 'Vérification de la vignette dans le brouillon…');
 
     try {
-      const doc = chatFrame?.contentDocument;
-      const url = currentChatURL();
-      const composer = doc?.querySelector(composerSelector);
-      if (!url || !composer) {
-        showAttachmentFallback('Zone de saisie ChatGPT indisponible.');
+      const {doc, url, composer, unavailable} = await getAttachmentContext(check.signal);
+      if (check.signal.aborted) return;
+      if (unavailable) {
+        showAttachmentFallback(unavailable);
         return;
       }
 
