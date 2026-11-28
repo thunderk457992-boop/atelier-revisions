@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.33
+// @version      1.2.6.34
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.33';
+  const atelierVersion = '1.2.6.34';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -268,6 +268,8 @@
       #display[data-screen="calc"]::after { border-color: #9da3aa; }
       #display[data-calc-standby]::after { border-color: #000; }
       #display[data-calc-standby] :is(#mode-switch, #calc) { visibility: hidden; }
+      #calc-standby { display: none; margin: 12px auto 0; padding-inline: 14px; font-size: 13px; }
+      #display[data-screen="calc"]:not([data-calc-standby]) + #calc-standby { display: block; }
       #screen #calc-wake {
         position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6;
         background: #000; border: 0; border-radius: 0; padding: 0;
@@ -284,10 +286,8 @@
         position: absolute; width: 1px; height: 1px; overflow: hidden;
         clip-path: inset(50%); white-space: nowrap;
       }
-      #screen .calc-battery {
-        display: none; position: relative; flex: none; margin-inline-start: 2px;
-        width: 9px; height: 12px; min-height: 0; padding: 1px;
-        -webkit-appearance: none; appearance: none;
+      .calc-battery {
+        display: none; position: relative; flex: none; margin-inline-start: 2px; width: 9px; height: 12px; padding: 1px;
         border: 1px solid #e7b475; border-radius: 1px;
         background: linear-gradient(to top, #e94c4c 2px, transparent 2px) content-box;
       }
@@ -295,7 +295,6 @@
         content: ""; position: absolute; bottom: 100%; left: 1px; right: 1px;
         height: 2px; background: #e7b475; border-radius: 1px 1px 0 0;
       }
-      .calc-battery::after { content: ""; position: absolute; inset: -4px -5px -4px -12px; }
       .calc-workspace { display: flex; align-items: center; flex-wrap: wrap; }
       .calc-entry { position: relative; flex: 1 1 0; min-width: 0;
         --text-inset: var(--calc-gutter); font: inherit; }
@@ -503,8 +502,7 @@
               <span class="calc-mode-indicator" title="Balayer vers la gauche pour ouvrir ChatGPT">&nbsp;&nbsp;</span>
               <span class="calc-demo-indicator" title="Démonstration active" ${settings.mathDemoEnabled ? '' : 'hidden'}>&nbsp;&nbsp;&nbsp;&nbsp;</span>
             </div>
-            <button id="calc-standby" class="calc-battery" type="button" aria-pressed="false"
-              aria-label="Mettre la calculatrice en veille dans 10 secondes" title="Mise en veille"></button>
+            <span class="calc-battery" aria-hidden="true"></span>
           </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
             <div id="math-demo-results">
@@ -600,6 +598,7 @@
           <button id="calc-wake" type="button" aria-label="Réveiller l’écran de la calculatrice" hidden></button>
         </div>
       </div>
+      <button id="calc-standby" type="button" aria-controls="display">Veille dans 10 s</button>
 
     </main>
   `;
@@ -1331,9 +1330,8 @@
 
     surface.addEventListener('touchstart', event => {
       start = null;
-      const standbyControl = event.target === calcWake || event.target === calcStandby;
       if (!canSwipe() || event.touches.length !== 1 ||
-          (!standbyControl && event.target.closest?.(swipeControlSelector)) ||
+          (event.target !== calcWake && event.target.closest?.(swipeControlSelector)) ||
           (insideApp && !screen.contains(event.target))) return;
       const {identifier, clientX, clientY} = event.touches[0];
       start = {identifier, x: clientX, y: clientY, mode, time: performance.now(), moving: false};
@@ -1376,6 +1374,7 @@
   enableModeSwipes(app);
 
   const calcStandbyDelay = 10_000;
+  const calcStandbyLabel = calcStandby.textContent;
   const calcDoubleTapDelay = 450;
   let calcStandbyTimer = null;
   let firstWakeTap = null;
@@ -1383,7 +1382,7 @@
   function clearCalculatorStandby() {
     window.clearTimeout(calcStandbyTimer);
     calcStandbyTimer = null;
-    calcStandby.setAttribute('aria-pressed', 'false');
+    calcStandby.textContent = calcStandbyLabel;
     calcWake.hidden = true;
     display.removeAttribute('data-calc-standby');
     firstWakeTap = null;
@@ -1399,10 +1398,9 @@
       clearCalculatorStandby();
       return;
     }
-    calcStandby.setAttribute('aria-pressed', 'true');
+    calcStandby.textContent = 'Annuler la veille';
     calcStandbyTimer = window.setTimeout(() => {
-      calcStandbyTimer = null;
-      calcStandby.setAttribute('aria-pressed', 'false');
+      clearCalculatorStandby();
       if (!canEnterCalculatorStandby()) return;
       expression.blur();
       display.setAttribute('data-calc-standby', '');
@@ -2278,6 +2276,7 @@
   function closeCalibration() {
     const standalone = calibrationForm.hasAttribute('data-standalone');
     calibrationForm.hidden = true;
+    calcStandby.hidden = false;
     calibrationForm.removeAttribute('data-standalone');
     screen.removeAttribute('data-calibration-only');
     calibrationForm.reset();
@@ -2294,6 +2293,7 @@
 
   function openCalibration(standalone = false) {
     clearCalculatorStandby();
+    calcStandby.hidden = true;
     expression.blur();
     setScreenMenu(false);
     const {width, height} = display.getBoundingClientRect();
