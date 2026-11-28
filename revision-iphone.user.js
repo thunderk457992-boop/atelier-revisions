@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.23
+// @version      1.2.6.24
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.23';
+  const atelierVersion = '1.2.6.24';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -256,32 +256,35 @@
         --screen-bar: 32px;
         --chat-bar: 32px;
       }
-      #display[data-screen="calc"] #screen { --screen-bar: 22px; }
+      #display[data-screen="calc"] #screen { --screen-bar: 20px; }
       #screen button { min-height: 27px; padding: 2px 7px; font-size: 12px; border-radius: 5px; }
       .view, .overlay-panel {
         position: absolute; inset: var(--screen-bar) 0 0; overflow: auto; overscroll-behavior: contain;
       }
-      #display[data-screen="calc"]::after { border-color: #8e9cba; }
-      #calc { background: #f4f6fc; color: #142f51; font-family: 'Atelier VT323', monospace; }
+      #display[data-screen="calc"]::after { border-color: #8c9bb0; }
+      #calc {
+        --calc-gutter: 6px;
+        background: #f2f6fc; color: #172334; font-family: 'Atelier VT323', monospace;
+      }
       .calc-status, .calc-mode-indicator { display: none; white-space: nowrap; }
       .calc-expression-label {
         position: absolute; width: 1px; height: 1px; overflow: hidden;
         clip-path: inset(50%); white-space: nowrap;
       }
       .calc-battery {
-        display: none; position: relative; flex: none; margin-inline-start: 2px; width: 11px; height: 15px; padding: 1px;
-        border: 2px solid #ffad42; border-radius: 2px;
-        background: #77d94d content-box;
+        display: none; position: relative; flex: none; margin-inline-start: 2px; width: 9px; height: 12px; padding: 1px;
+        border: 1px solid #e7b475; border-radius: 1px;
+        background: #91c97e content-box;
       }
       .calc-battery::before {
         content: ""; position: absolute; bottom: 100%; left: 1px; right: 1px;
-        height: 4px; background: #ffad42; border-radius: 1px 1px 0 0;
+        height: 2px; background: #e7b475; border-radius: 1px 1px 0 0;
       }
       .calc-workspace { display: flex; align-items: center; flex-wrap: wrap; }
       .calc-entry { position: relative; flex: 1 1 0; min-width: 0;
-        --text-inset: 6px; font-size: 20px; line-height: 1; }
+        --text-inset: var(--calc-gutter); font-size: 17px; line-height: 1; }
       #expression {
-        display: block; width: 100%; min-height: 21px; padding: 0 var(--text-inset);
+        display: block; width: 100%; min-height: 20px; padding: 0 var(--text-inset);
         padding-right: calc(var(--text-inset) + ${caretSize}px);
         border: 0; border-radius: 0;
         -webkit-appearance: none; appearance: none;
@@ -307,7 +310,7 @@
       #calc-caret-measure { position: absolute; visibility: hidden; white-space: pre; }
       #answer {
         display: block; max-width: 48%; margin: 0 6px;
-        font: 20px/1.1 'Atelier VT323', monospace; text-align: right; overflow-wrap: anywhere;
+        font: 17px/1.1 'Atelier VT323', monospace; text-align: right; overflow-wrap: anywhere;
       }
       #answer:empty { display: none; }
       #calc-note { flex: 0 0 100%; margin: 0 0 3px; padding-inline: 6px;
@@ -315,21 +318,32 @@
       #calc-note:empty { display: none; }
       #calc[data-math-demo] { display: flex; flex-direction: column; }
       #calc[data-math-demo] #math-demo-results {
-        flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
+        flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-anchor: none;
       }
       #calc[data-math-demo] .calc-current-session { min-height: 100%; }
       .math-demo-operations {
-        list-style: none; margin: 0; padding: 0 7px; font: 16px/1 'Atelier VT323', monospace;
+        list-style: none; margin: 0; padding: 0 var(--calc-gutter); font: 16px/1.06 'Atelier VT323', monospace;
       }
-      .math-demo-operations li { padding: 1px 0 2px; border-bottom: 1px dotted #8195b6; overflow-wrap: anywhere; }
+      .math-demo-operations li { padding: 1px 0 2px; border-bottom: 1px dotted #9aa9bd; overflow-wrap: anywhere; }
       .math-demo-operation, .math-demo-result { display: block; }
       .math-demo-operation { text-align: left; }
       .math-demo-result { text-align: right; }
       #math-demo-typing {
-        padding: 1px 7px 2px; font: 16px/1 'Atelier VT323', monospace;
-        white-space: pre-wrap; overflow-wrap: anywhere;
+        position: relative; padding: 1px var(--calc-gutter) 2px;
+        font: 16px/1.06 'Atelier VT323', monospace; white-space: pre-wrap; overflow-wrap: anywhere;
       }
-      .math-demo-caret { display: inline-block; }
+      .math-demo-caret { position: absolute; pointer-events: none; }
+      .math-demo-anchor { display: inline-block; width: ${caretSize}px; height: .85em; }
+      .calc-current-session:focus-within .math-demo-caret { visibility: hidden; }
+      .math-source-mark { position: absolute; clip-path: inset(50%); }
+      .math-fraction {
+        display: inline-grid; grid-template-columns: max-content; vertical-align: middle;
+        min-width: 1em; font-size: .8em; line-height: .9; text-align: center;
+      }
+      .math-fraction > span:first-child { border-bottom: 1px solid currentColor; padding-inline: 2px; }
+      .math-power { font-size: .8em; line-height: 1; vertical-align: .42em; }
+      .math-radical { display: inline-flex; align-items: baseline; gap: 1px; white-space: nowrap; }
+      .math-radicand { border-top: 1px solid currentColor; padding-inline-end: 1px; }
       #math-demo-typing:not([hidden]) ~ .calc-workspace:not(:focus-within) #calc-caret { visibility: hidden; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
       #chat-layout {
@@ -389,13 +403,15 @@
       #screen-menu-toggle { margin-inline-start: auto; }
       #display[data-screen="chat"] .mode-switch { display: none; }
       #display[data-screen="calc"] .mode-switch {
-        align-items: center; gap: 6px; padding: 3px 5px 1px;
-        background: #46537e; color: #f7f8ff; font: 16px/1 'Atelier VT323', monospace;
+        align-items: center; gap: 5px; padding: 1px 6px 0;
+        background: #3d506e; color: #f6f8ff; font: 16px/1 'Atelier VT323', monospace;
       }
       #display:not([data-screen="camera"]) .mode-switch [data-mode],
       #display[data-screen="calc"] #screen-menu-toggle { display: none; }
-      #display[data-screen="calc"] .calc-status { display: flex; gap: 8px; }
-      #display[data-screen="calc"] .calc-mode-indicator { display: inline; margin-inline-start: auto; }
+      #display[data-screen="calc"] .calc-status { display: flex; gap: 9px; }
+      #display[data-screen="calc"] .calc-mode-indicator {
+        display: inline; margin-inline-start: auto; font-size: 10px; color: #bccbdc;
+      }
       #display[data-screen="calc"] .calc-battery { display: block; }
       #display:not([data-screen="chat"]) #chat-reading-toggle { display: none; }
       .mode-switch [data-mode="calc"][aria-pressed="true"] {
@@ -780,6 +796,9 @@
   const mathDemoArchive = get('math-demo-archive');
   const mathDemoTyping = get('math-demo-typing');
   const mathDemoTyped = get('math-demo-typed');
+  const mathDemoCaret = mathDemoTyping.querySelector('.math-demo-caret');
+  const mathDemoAnchor = document.createElement('span');
+  mathDemoAnchor.className = 'math-demo-anchor';
   const calculatorView = get('calc');
   const demoStorageKey = `${storageKey}.demo.${settings.mathDemoChapter}`;
   let demoIndex = 0;
@@ -808,6 +827,61 @@
     demoRemaining = Math.max(0, demoRemaining - (performance.now() - demoStepStarted));
   }
 
+  function demoMathGroup(text, start) {
+    if (text[start] !== '(') return null;
+    let depth = 1;
+    for (let index = start + 1; index < text.length; index++) {
+      if (text[index] === '(') depth++;
+      if (text[index] === ')' && --depth === 0) {
+        return {body: text.slice(start + 1, index), end: index + 1, closed: true};
+      }
+    }
+    return {body: text.slice(start + 1), end: text.length, closed: false};
+  }
+
+  function demoMathSpan(text, className) {
+    const span = document.createElement('span');
+    span.textContent = text;
+    if (className) span.className = className;
+    return span;
+  }
+
+  function appendDemoMath(container, text, anchor = null) {
+    let offset = 0;
+    for (const match of text.matchAll(/(\d+)\/(\d+)|[√^]/gu)) {
+      const {index} = match;
+      if (index < offset) continue;
+      const token = match[0];
+      const start = index + token.length;
+      if (match[1]) {
+        const adjacent = `${text[index - 1] ?? ''}${text[start] ?? ''}`;
+        if (/[a-z0-9^²³]/iu.test(adjacent)) continue;
+        const fraction = demoMathSpan('', 'math-fraction');
+        fraction.append(demoMathSpan(match[1]), demoMathSpan('/', 'math-source-mark'), demoMathSpan(match[2]));
+        container.append(text.slice(offset, index), fraction);
+        offset = start;
+        continue;
+      }
+      const group = demoMathGroup(text, start);
+      const exponent = token === '^' && !group ? text.slice(start).match(/^[−-]?\d+(?:[.,]\d+)?/u)?.[0] : null;
+      if (!group && !exponent) continue;
+
+      const formatted = demoMathSpan('', token === '^' ? 'math-power' : 'math-radical');
+      const body = token === '√' ? demoMathSpan('', 'math-radicand') : formatted;
+      if (token === '√') formatted.append(demoMathSpan('√'), body);
+      else body.append(demoMathSpan('^', 'math-source-mark'));
+      if (group) body.append(demoMathSpan('(', 'math-source-mark'));
+      const nestedAnchor = group && !group.closed ? anchor : null;
+      appendDemoMath(body, group?.body ?? exponent, nestedAnchor);
+      if (group?.closed) body.append(demoMathSpan(')', 'math-source-mark'));
+      if (nestedAnchor) anchor = null;
+      container.append(text.slice(offset, index), formatted);
+      offset = group?.end ?? start + exponent.length;
+    }
+    container.append(text.slice(offset));
+    if (anchor) container.append(anchor);
+  }
+
   function demoOperationItem(index) {
     const series = Math.floor(index / mathDemoSeriesLength) % mathDemoSeriesCount;
     const row = index % mathDemoSeriesLength;
@@ -817,10 +891,10 @@
     const split = separator === -1 ? line.indexOf(' = ') : separator;
     const expressionCell = document.createElement('span');
     expressionCell.className = 'math-demo-operation';
-    expressionCell.textContent = line.slice(0, split);
+    appendDemoMath(expressionCell, line.slice(0, split));
     const resultCell = document.createElement('span');
     resultCell.className = 'math-demo-result';
-    resultCell.textContent = line.slice(split + 1).replace(/^= /u, '');
+    appendDemoMath(resultCell, line.slice(split + 1).replace(/^= /u, ''));
     const item = document.createElement('li');
     item.append(expressionCell, ' ', resultCell);
     return item;
@@ -858,6 +932,26 @@
     }
   }
 
+  function followDemoResult(animated) {
+    const start = mathDemoResults.scrollTop;
+    const end = mathDemoResults.scrollHeight - mathDemoResults.clientHeight;
+    if (!animated || end <= start || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      mathDemoResults.scrollTop = end;
+      return;
+    }
+
+    const started = performance.now();
+    let previous = start;
+    function scroll(now) {
+      if (!mathDemoCanRun() || Math.abs(mathDemoResults.scrollTop - previous) > 2) return;
+      const progress = Math.min(1, (now - started) / 160);
+      mathDemoResults.scrollTop = start + (end - start) * (1 - (1 - progress) ** 2);
+      previous = mathDemoResults.scrollTop;
+      if (progress < 1) requestAnimationFrame(scroll);
+    }
+    requestAnimationFrame(scroll);
+  }
+
   function advanceDemoTyping() {
     demoTypingTimer = null;
     if (!mathDemoCanRun()) return;
@@ -867,12 +961,15 @@
     if (position === characters.length) {
       finishDemoOperation();
     } else {
-      mathDemoTyped.textContent += characters[position];
+      mathDemoTyped.replaceChildren();
+      appendDemoMath(mathDemoTyped, characters.slice(0, position + 1).join(''), mathDemoAnchor);
       mathDemoTyping.hidden = false;
+      mathDemoCaret.style.left = `${mathDemoAnchor.offsetLeft}px`;
+      mathDemoCaret.style.top = `${mathDemoAnchor.offsetTop + (mathDemoAnchor.offsetHeight - caretSize) / 2}px`;
       demoTyping.position++;
       demoTypingTimer = window.setTimeout(advanceDemoTyping, mathDemoCharacterDelay);
     }
-    if (following || shadow.activeElement === expression) mathDemoResults.scrollTop = mathDemoResults.scrollHeight;
+    if (following || shadow.activeElement === expression) followDemoResult(position === characters.length);
   }
 
   function startDemoTyping() {
