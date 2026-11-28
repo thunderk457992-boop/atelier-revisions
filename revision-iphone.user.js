@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.7
+// @version      1.2.6.8
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.7';
+  const atelierVersion = '1.2.6.8';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -307,14 +307,14 @@
         color: #314d73; font: 17px/1.12 'Atelier VT323', monospace; }
       #calc-note:empty { display: none; }
       #math-demo {
-        margin: 4px 6px 6px; padding: 5px 7px; border: 1px solid #b5c5df;
-        border-radius: 6px; background: #e6eefc; font: 13px/1.3 system-ui, sans-serif;
+        margin: 3px 4px 4px; padding: 3px 5px; border: 1px solid #b5c5df;
+        border-radius: 6px; background: #e6eefc; font: 12px/1.25 system-ui, sans-serif;
       }
       .math-demo-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-      #math-demo-caption { margin: 2px 0 4px; color: #314d73; font-size: 12px; }
-      #math-demo-results { max-height: 96px; overflow: auto; overscroll-behavior: contain; }
+      #math-demo-caption { margin: 0; color: #314d73; font-size: 10px; }
+      #math-demo-results { max-height: 114px; margin-top: 2px; overflow: auto; overscroll-behavior: contain; }
       #math-demo-operations { list-style: none; margin: 0; padding: 0; }
-      #math-demo-operations li { padding: 3px 1px; overflow-wrap: anywhere; }
+      #math-demo-operations li { padding: 1px 0; overflow-wrap: anywhere; }
       #math-demo-operations li + li { border-top: 1px solid #c6d3eb; }
       #math-demo-settings { margin-top: 8px; font-size: 12px; }
       #calculator-tools[hidden] + #math-demo-settings { display: none; }
@@ -457,10 +457,12 @@
             </div>
             <section id="math-demo" aria-labelledby="math-demo-title" hidden>
               <div class="math-demo-toolbar">
-                <strong id="math-demo-title">Démo automatique</strong>
+                <div>
+                  <strong id="math-demo-title">Démo automatique</strong>
+                  <p id="math-demo-caption"></p>
+                </div>
                 <button id="math-demo-playback" type="button">Pause</button>
               </div>
-              <p id="math-demo-caption"></p>
               <div id="math-demo-results" role="region" aria-label="Opérations et résultats" tabindex="0">
                 <ol id="math-demo-operations" aria-live="polite" aria-relevant="additions"></ol>
               </div>
@@ -719,33 +721,34 @@
 
   const mathDemoSeriesLength = 30;
   const mathDemoSeriesCount = 4;
+  const mathDemoOpeningSize = 6;
   const mathDemoDelay = 60_000;
 
   function logarithmDemo(series, row) {
-    const group = Math.floor(row / 5);
-    const a = 2 + series + group;
-    const b = 3 + series;
+    const a = 2 + series + Math.floor(row / 6);
+    const b = a + 1 + series;
     const power = 2 + series;
-    const exponent = group + series - 3;
     return [
-      `ln(e^(${exponent})) = ${exponent}`,
-      `ln(${a}^${power}) = ${power} × ln(${a})`,
-      `ln(${a} × ${b}) = ln(${a}) + ln(${b})`,
-      `ln(${a}/${b}) = ln(${a}) − ln(${b})`,
-      `ln(1/${a}) = −ln(${a})`,
-    ][row % 5];
+      `ln((e^${a})²/e^${b}) = ${2 * a - b}`,
+      `ln(${a}^${power}/${b}²) = ${power} × ln(${a}) − 2 × ln(${b})`,
+      `2 × ln(${a}) + ln(${b}) − ln(${a} × ${b}) = ln(${a})`,
+      `ln((${a}/${b})³) + 2 × ln(${b}/${a}) = ln(${a}/${b})`,
+      `ln(√(${a} × ${b})) − ln(${a})/2 = ln(${b})/2`,
+      `ln((${b}² − ${a}²)/(${b} − ${a})) = ln(${a + b})`,
+    ][row % 6];
   }
 
   function exponentialDemo(series, row) {
-    const a = 1 + Math.floor(row / 5);
-    const b = 2 + series;
+    const a = 2 + series + Math.floor(row / 6);
+    const b = a + 1 + series;
     return [
-      `e^${a} × e^${b} = e^${a + b}`,
-      `e^${a + b}/e^${b} = e^${a}`,
-      `(e^${a})^${b} = e^${a * b}`,
-      `e^(ln(${a + b})) = ${a + b}`,
-      `e^(−${a + b}) = 1/e^${a + b}`,
-    ][row % 5];
+      `(e^${a} × e^${b})²/e^${b} = e^${2 * a + b}`,
+      `e^(${a} − ${b}) × e^(${b} + ${a}) = e^${2 * a}`,
+      `e^(ln(${a}) + 2 × ln(${b})) = ${a * b ** 2}`,
+      `e^(3 × ln(${a}) − ln(${b})) = ${reducedFraction(a ** 3, b)}`,
+      `(e^(−${a})/e^${b})² = 1/e^${2 * (a + b)}`,
+      `(e^${a} − e^${b})/e^${a} = 1 − e^${b - a}`,
+    ][row % 6];
   }
 
   function reducedFraction(numerator, denominator) {
@@ -758,29 +761,33 @@
   }
 
   function fractionDemo(series, row) {
-    const a = 1 + Math.floor(row / 5);
+    const a = 1 + Math.floor(row / 6);
     const b = a + 2;
     const c = 3 + series;
     const d = c + 1;
+    const sum = a * d + c * b;
+    const difference = a * d - c * b;
     return [
-      `${a}/${b} + ${c}/${d} = ${reducedFraction(a * d + c * b, b * d)}`,
-      `${a}/${b} − ${c}/${d} = ${reducedFraction(a * d - c * b, b * d)}`,
-      `${a}/${b} × ${c}/${d} = ${reducedFraction(a * c, b * d)}`,
-      `(${a}/${b}) ÷ (${c}/${d}) = ${reducedFraction(a * d, b * c)}`,
-      `${a * c}/${b * c} = ${reducedFraction(a, b)}`,
-    ][row % 5];
+      `(${a}/${b} + ${c}/${d}) × ${b}/${d} = ${reducedFraction(sum, d ** 2)}`,
+      `(${a}/${b} − ${c}/${d}) ÷ (${a}/${b} + ${c}/${d}) = ${reducedFraction(difference, sum)}`,
+      `1/(${a}/${b} + ${c}/${d}) = ${reducedFraction(b * d, sum)}`,
+      `(${a}/${b})² − (${c}/${d})² = ${reducedFraction(difference * sum, (b * d) ** 2)}`,
+      `(1 − ${a}/${b}) ÷ (1 + ${c}/${d}) = ${reducedFraction((b - a) * d, b * (d + c))}`,
+      `(${a}/${b} + ${c}/${d})² = ${reducedFraction(sum ** 2, (b * d) ** 2)}`,
+    ][row % 6];
   }
 
   function powerDemo(series, row) {
     const a = 2 + series;
-    const p = 1 + Math.floor(row / 5);
+    const p = 2 + Math.floor(row / 6);
     return [
-      `${a}^${p} × ${a}^2 = ${a}^${p + 2} = ${a ** (p + 2)}`,
-      `${a}^${p + 2}/${a}^${p} = ${a}^2 = ${a ** 2}`,
-      `(${a}^${p})^2 = ${a}^${2 * p} = ${a ** (2 * p)}`,
-      `${a}^(−${p}) = 1/${a}^${p} = 1/${a ** p}`,
-      `${a}^0 + ${a}^${p} = 1 + ${a ** p} = ${1 + a ** p}`,
-    ][row % 5];
+      `(${a}^${p + 1} × ${a}^${p - 1})/${a}^${p} = ${a}^${p} = ${a ** p}`,
+      `(${a}^${p}/${a}^${p - 1})³ = ${a}³ = ${a ** 3}`,
+      `(${a}^${p})² × ${a}^(−${p + 1}) = ${a}^${p - 1} = ${a ** (p - 1)}`,
+      `(${a}^(−${p}))² × ${a}^${p + 1} = 1/${a}^${p - 1} = 1/${a ** (p - 1)}`,
+      `(${a}^${p + 1} − ${a}^${p})/${a}^${p - 1} = ${a} × (${a} − 1) = ${a * (a - 1)}`,
+      `(${a}^${p} × ${a}^(−2))² = ${a}^${2 * p - 4} = ${a ** (2 * p - 4)}`,
+    ][row % 6];
   }
 
   function squareRootDemo(series, row) {
@@ -862,22 +869,26 @@
     demoPaused = false;
     demoRemaining = mathDemoDelay;
     mathDemoOperations.replaceChildren();
+    mathDemoResults.scrollTop = 0;
     mathDemoPlayback.textContent = 'Pause';
   }
 
-  function appendDemoOperation() {
+  function appendDemoOperations(count = 1) {
     if (demoRow === mathDemoSeriesLength) {
       demoRow = 0;
       demoSeries = (demoSeries + 1) % mathDemoSeriesCount;
       mathDemoOperations.replaceChildren();
       mathDemoResults.scrollTop = 0;
     }
-    const following = mathDemoResults.scrollHeight - mathDemoResults.scrollTop - mathDemoResults.clientHeight <= 4;
+    const following = count === 1 && mathDemoResults.scrollHeight - mathDemoResults.scrollTop - mathDemoResults.clientHeight <= 4;
     const {label, operation} = mathDemoChapters.get(settings.mathDemoChapter);
-    const item = document.createElement('li');
-    item.textContent = operation(demoSeries, demoRow).replace(/-/gu, '−');
-    demoRow++;
-    mathDemoOperations.append(item);
+    const operations = document.createDocumentFragment();
+    for (let index = 0; index < count; index++) {
+      const item = document.createElement('li');
+      item.textContent = operation(demoSeries, demoRow++).replace(/-/gu, '−');
+      operations.append(item);
+    }
+    mathDemoOperations.append(operations);
     get('math-demo-caption').textContent = `${label} · Série ${demoSeries + 1} · ${demoRow}/${mathDemoSeriesLength}`;
     if (following) mathDemoResults.scrollTop = mathDemoResults.scrollHeight;
   }
@@ -892,7 +903,7 @@
       suspendMathDemo();
       return;
     }
-    if (demoRow === 0) appendDemoOperation();
+    if (demoRow === 0) appendDemoOperations(mathDemoOpeningSize);
     if (demoTimer !== null) return;
 
     demoStepStarted = performance.now();
@@ -900,7 +911,7 @@
       demoTimer = null;
       demoRemaining = 0;
       if (!mathDemoCanRun()) return;
-      appendDemoOperation();
+      appendDemoOperations();
       demoRemaining = mathDemoDelay;
       syncMathDemo();
     }, demoRemaining);
