@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.15
+// @version      1.2.6.16
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.15';
+  const atelierVersion = '1.2.6.16';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -198,6 +198,12 @@
       src: url('data:font/woff;base64,${matrixFont()}') format('woff');
       font-display: swap;
     }
+    @font-face {
+      font-family: 'Atelier VT323';
+      src: url('data:font/woff;base64,${matrixDeltaFont()}') format('woff');
+      unicode-range: U+0394;
+      font-display: swap;
+    }
     html[${activeAttribute}], html[${activeAttribute}] body {
       overflow: hidden !important;
       overscroll-behavior: none !important;
@@ -249,14 +255,14 @@
         position: absolute; top: 0; left: 0; width: 320px; height: 240px; transform-origin: top left;
         --screen-bar: 32px;
       }
-      #display[data-screen="calc"] #screen { --screen-bar: 24px; }
+      #display[data-screen="calc"] #screen { --screen-bar: 22px; }
       #screen button { min-height: 27px; padding: 2px 7px; font-size: 12px; border-radius: 5px; }
       .view, .overlay-panel {
         position: absolute; inset: var(--screen-bar) 0 0; overflow: auto; overscroll-behavior: contain;
       }
       #display[data-screen="calc"]::after { border-color: #8e9cba; }
       #calc { background: #f4f6fc; color: #142f51; font-family: 'Atelier VT323', monospace; }
-      .calc-status, .calc-swipe-hint { display: none; white-space: nowrap; }
+      .calc-status, .calc-mode-indicator { display: none; white-space: nowrap; }
       .calc-expression-label {
         position: absolute; width: 1px; height: 1px; overflow: hidden;
         clip-path: inset(50%); white-space: nowrap;
@@ -318,7 +324,7 @@
       #math-demo-caption { text-align: end; }
       #math-demo-results { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
       #math-demo-operations { list-style: none; margin: 0; padding: 0; }
-      #math-demo-operations li { display: flex; align-items: baseline; gap: 7px; padding: 1px 0; overflow-wrap: anywhere; }
+      #math-demo-operations li { display: flex; align-items: baseline; gap: 7px; padding: 0 0 1px; overflow-wrap: anywhere; }
       #math-demo-operations li + li { border-top: 1px dotted #8195b6; }
       .math-demo-operation { flex: 1; min-width: 0; }
       .math-demo-result { max-width: 58%; text-align: end; }
@@ -372,15 +378,13 @@
       .mode-switch button { flex: 0 0 auto; font-weight: 600; }
       #screen-menu-toggle { margin-inline-start: auto; }
       #display[data-screen="calc"] .mode-switch {
-        align-items: center; gap: 6px; padding: 2px 5px;
+        align-items: center; gap: 6px; padding: 3px 5px 1px;
         background: #46537e; color: #f7f8ff; font: 16px/1 'Atelier VT323', monospace;
       }
-      #display[data-screen="calc"] .mode-switch [data-mode],
+      #display:not([data-screen="camera"]) .mode-switch [data-mode],
       #display[data-screen="calc"] #screen-menu-toggle { display: none; }
       #display[data-screen="calc"] .calc-status { display: flex; gap: 8px; }
-      #display[data-screen="calc"] .calc-swipe-hint {
-        display: inline; margin-inline-start: auto; font-size: 13px; color: #e0e9ff;
-      }
+      #display[data-screen="calc"] .calc-mode-indicator { display: inline; margin-inline-start: auto; }
       #display[data-screen="calc"] .calc-battery { display: block; }
       #display:not([data-screen="chat"]) #chat-reading-toggle { display: none; }
       .mode-switch [data-mode="calc"][aria-pressed="true"] {
@@ -427,7 +431,7 @@
             <button type="button" id="camera-open" class="primary" hidden>Caméra</button>
             <button type="button" id="chat-reading-toggle" hidden>Lecture</button>
             <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
-            <span class="calc-swipe-hint">← ChatGPT</span>
+            <span class="calc-mode-indicator" title="Balayer vers la gauche pour ouvrir ChatGPT">Δi</span>
             <span class="calc-battery" aria-hidden="true"></span>
           </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
@@ -1839,7 +1843,7 @@
     if (button) selectMode(button.dataset.mode);
   });
 
-  for (const indicator of shadow.querySelectorAll('#calc-auto-status, .calc-swipe-hint')) {
+  for (const indicator of shadow.querySelectorAll('#calc-auto-status, .calc-mode-indicator')) {
     indicator.addEventListener('touchend', event => {
       // Safari peut rediriger le clic tactile vers le champ voisin.
       if (event.cancelable) event.preventDefault();
@@ -2089,6 +2093,23 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
   */
+  function matrixDeltaFont() {
+    return [
+      'd09GRgABAAAAAAP4AA4AAAAABRQAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAABHREVGAAADmAAAABMAAAAUAA8AAkdQT1MAAAOsAAAAIAAAACBEdkx1R1NVQgAA',
+      'A8wAAAApAAAAKrj6uPRPUy8yAAACPAAAAEgAAABgaiFqXmNtYXAAAAKEAAAAKgAAADQADAPnZ2FzcAAAA5AAAAAIAAAACAAAABBnbHlmAAABRAAAAG4AAAEQ',
+      'qiIls2hlYWQAAAHcAAAANgAAADYG8T6NaGhlYQAAAhwAAAAgAAAAJAM3ALJobXR4AAACFAAAAAYAAAAGAbQAAGxvY2EAAAHUAAAABgAAAAYAiAAAbWF4cAAA',
+      'AbQAAAAdAAAAIAAUAaFuYW1lAAACsAAAAMgAAAFwGr40gXBvc3QAAAN4AAAAFgAAACD/hwAzeJxjYGJQYWBgzGEyYHBkSGdgUGEXExVhV1QzNTEHYWMUBhIB',
+      'UoVGQBlsQGllmDYwQxkkowxTAmYYM+awsLD8OwAkWORAhAiYBpIVSGwQHQGXt4GLsSxIFBSQEBcUFJcQwIVB8lgwAVUMADgTHI8AAHicY2BkYGBgYrjJwMZw',
+      'jIGDAcRDAGYGRgAnIQG2AAAAAAAAAACIAAAAAQAAAAIAAPcxAWJfDzz1AAMD6AAAAADTom6rAAAAANQii97+bP8QAagEEAAAAAcAAgAAAAAAAAGQAAAAJAAA',
+      'eJxjYGRgYFb4b8HAwDjhX87/F4wrGIAiKIARAI3/Bel4nGNgYZzAOIGBlYGBqYspgoGBwRtCM8YxGDF8APIZWDkZsIJQ73A/hgPMU4BQ4b8FAwOLAFg9I0iO',
+      'cQKTAZBSYGAGACU8C0p4nGNgYGBiYGBgBmIRIMkIplkYFIA0CxAC+cxT/v+HkH9ywfIMAFmoBvMAAHicdY+9DgFBFIW/ZREKD6BSkiDYUkOUEhHxk+hENqy/',
+      'lUWhU3sCj+Q5PIfCyewK2URuZua75557ZwbIMCOJZWeBq1bIFjllISfIc4s4SZ17xDYFHhGnxM+I0+IXXXwOXAjwWLLiRJGmuhuKingkzdU5ETmqOOKB3D5r',
+      '6Qvj73DWuZIWcFRe0kRXiqu8Jv3MVtFW3WNj9po6fXaUf+YO5V8a71x9TXnqJlqM6TGlL/q6qzH/7/viFde8y9ONe/O7z+S/095VPzNceJxjYGYAg/8tDEZA',
+      'ipEBDQAAKGwBugAAAAEAAf//AA94nGNgZGBg4GGAAEYIBAAA6wASAAABAAAACgAcAB4AAURGTFQACAAEAAAAAP//AAAAAAAAeJxjYGRgYOBiUGPQYGBycfMJ',
+      'YeDLSSzJY5BgYAGKM/z/zwAHAG2XBV0AAAA=',
+    ].join('');
+  }
+
   function matrixFont() {
     return [
       'd09GRgABAAAAAFIUABEAAAABEogAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAABHREVGAABRpAAAACIAAAAiATYBa0dQT1MAAFHIAAAAIAAAACBEdkx1R1NVQgAA',
