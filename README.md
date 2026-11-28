@@ -9,7 +9,7 @@ Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose 
 3. Si une copie avait été installée manuellement, remplacer cette copie ou la désactiver si les deux apparaissent dans Userscripts.
 4. Recharger [chatgpt.com](https://chatgpt.com/) et toucher **Révisions**. Le calibrage et l’historique existants sont enregistrés localement sur chatgpt.com.
 
-Les boutons **Calculatrice**, **ChatGPT** et **Menu** se trouvent dans le bandeau du cadre. **Menu** regroupe les outils secondaires, dont le calibrage. Les réglages des graphes, des suites et des statistiques s’ouvrent dans leurs vues et défilent à l’intérieur du cadre. Passer d’un mode à l’autre conserve le calcul en cours et la conversation ouverte. Dans le mode Calculatrice, toucher **Clavier** pour afficher les touches scientifiques et **Masquer le clavier** pour retrouver l’écran de calcul seul.
+Les boutons **Calculatrice**, **ChatGPT** et **Menu** se trouvent dans le bandeau du cadre. **Menu** regroupe les outils secondaires, dont le calibrage. Les réglages des graphes, des suites et des statistiques s’ouvrent dans leurs vues et défilent à l’intérieur du cadre. Passer d’un mode à l’autre conserve le calcul en cours et la conversation ouverte. Dans le mode Calculatrice, toucher **Menu → Clavier scientifique** pour afficher les touches et **Menu → Masquer le clavier** pour retrouver l’écran de calcul seul. L’icône de batterie du bandeau bleu est illustrative.
 
 Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la droite pour revenir à la calculatrice. Les champs de saisie, les boutons et l’écran de capture gardent leurs gestes habituels.
 

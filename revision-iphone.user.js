@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.2
+// @version      1.2.6.3
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.2';
+  const atelierVersion = '1.2.6.3';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -250,11 +250,15 @@
         font-size: 16px; line-height: 1; text-transform: uppercase;
       }
       #unit-label { margin-inline-start: auto; }
-      #screen #keypad-toggle {
-        min-height: 22px; padding: 1px 5px; border-color: #bad0ef;
-        background: #f1f6ff; color: #233b60; font-size: 15px; line-height: 1;
+      .calc-battery {
+        position: relative; flex: none; width: 11px; height: 15px; padding: 1px;
+        border: 2px solid #ffad42; border-radius: 2px;
+        background: #77d94d content-box;
       }
-      #screen #keypad-toggle[aria-expanded="true"] { background: #cde0fb; }
+      .calc-battery::before {
+        content: ""; position: absolute; bottom: 100%; left: 1px; right: 1px;
+        height: 4px; background: #ffad42; border-radius: 1px 1px 0 0;
+      }
       .calc-workspace { display: flex; align-items: center; flex-wrap: wrap; padding: 0 4px; }
       .calc-entry { position: relative; flex: 1 1 0; min-width: 0;
         --text-inset: 6px; font-size: 24px; line-height: 1.12; }
@@ -396,7 +400,7 @@
             <div class="calc-status">
               <label for="expression">Calcul scientifique</label>
               <span id="unit-label"></span>
-              <button id="keypad-toggle" type="button" aria-controls="calc-keypad" aria-expanded="false">Clavier</button>
+              <span class="calc-battery" aria-hidden="true"></span>
             </div>
             <div class="calc-workspace">
               <div class="calc-entry">
@@ -535,6 +539,7 @@
               <p id="camera-diagnostic" hidden></p>
             </div>
             <div class="toolbar">
+              <button id="keypad-toggle" type="button" aria-controls="calc-keypad" aria-expanded="false">Clavier scientifique</button>
               <button id="calibration-toggle" type="button" aria-controls="calibration-panel" aria-expanded="false">Calibrer</button>
               <button id="exit" type="button">Quitter Révisions</button>
             </div>
@@ -737,11 +742,15 @@
     get('calc-keypad').hidden = !open;
     const toggle = get('keypad-toggle');
     toggle.setAttribute('aria-expanded', String(open));
-    toggle.textContent = open ? 'Masquer le clavier' : 'Clavier';
+    toggle.textContent = open ? 'Masquer le clavier' : 'Clavier scientifique';
     if (!open) get('calc').scrollTop = 0;
   }
 
-  get('keypad-toggle').addEventListener('click', () => setCalcKeypad(get('calc-keypad').hidden));
+  get('keypad-toggle').addEventListener('click', () => {
+    setCalcKeypad(get('calc-keypad').hidden);
+    setScreenMenu(false);
+    get('screen-menu-toggle').focus({preventScroll: true});
+  });
 
   get('calc-panel').addEventListener('click', event => {
     const button = event.target.closest('button[data-key]');
@@ -1788,7 +1797,10 @@
     const menu = get('screen-menu');
     menu.hidden = !open;
     get('screen-menu-toggle').setAttribute('aria-expanded', String(open));
-    if (open) menu.scrollTop = 0;
+    if (open) {
+      get('keypad-toggle').hidden = mode !== 'calc';
+      menu.scrollTop = 0;
+    }
   }
 
   get('screen-menu-toggle').addEventListener('click', () => {
