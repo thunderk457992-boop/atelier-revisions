@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.22
+// @version      1.2.6.23
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.22';
+  const atelierVersion = '1.2.6.23';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -332,8 +332,12 @@
       .math-demo-caret { display: inline-block; }
       #math-demo-typing:not([hidden]) ~ .calc-workspace:not(:focus-within) #calc-caret { visibility: hidden; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
-      #chat { inset: 0 0 var(--chat-bar); overflow: hidden; }
-      #chat[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
+      #chat-layout {
+        position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+        display: grid; grid-template-rows: minmax(0, 1fr) var(--chat-bar);
+      }
+      #chat-layout[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
+      #chat { position: relative; overflow: hidden; }
       #chat iframe {
         position: absolute; display: block; top: 0; left: 0; width: 375px; height: calc(100% * 375 / 320);
         border: 0; transform: scale(0.8533333333); transform-origin: top left; background: white;
@@ -373,14 +377,17 @@
       #camera-panel button { flex: 1 1 auto; }
       #camera-status, #camera-diagnostic, #chat-photo-status { overflow-wrap: anywhere; }
       #camera-diagnostic { flex: 0 0 100%; margin: 0; font-size: 12px; }
-      .mode-switch {
-        position: absolute; top: 0; left: 0; right: 0; height: var(--screen-bar); z-index: 5;
+      .mode-switch, .chat-controls {
         display: flex; align-items: stretch; gap: 3px; padding: 2px 3px;
         background: #ecefe5;
       }
-      .mode-switch button { flex: 0 0 auto; font-weight: 600; }
+      .mode-switch {
+        position: absolute; top: 0; left: 0; right: 0; height: var(--screen-bar); z-index: 5;
+      }
+      .chat-controls { position: relative; z-index: 5; }
+      .mode-switch button, .chat-controls button { flex: 0 0 auto; font-weight: 600; }
       #screen-menu-toggle { margin-inline-start: auto; }
-      #display[data-screen="chat"] .mode-switch { inset: auto 0 0; height: var(--chat-bar); }
+      #display[data-screen="chat"] .mode-switch { display: none; }
       #display[data-screen="calc"] .mode-switch {
         align-items: center; gap: 6px; padding: 3px 5px 1px;
         background: #46537e; color: #f7f8ff; font: 16px/1 'Atelier VT323', monospace;
@@ -422,7 +429,7 @@
     <main id="app" aria-label="Atelier Révisions" hidden>
       <div class="display" id="display" data-screen="calc">
         <div id="screen">
-          <nav class="mode-switch" aria-label="Mode principal">
+          <nav id="mode-switch" class="mode-switch" aria-label="Mode principal">
             <button type="button" data-mode="calc" aria-pressed="true">Calculatrice</button>
             <div class="calc-status">
               <span title="Notation normale">NORMAL</span>
@@ -433,8 +440,6 @@
               <span title="Présentation mathématique">MP</span>
             </div>
             <button type="button" data-mode="chat" aria-pressed="false" aria-label="ChatGPT" title="Ouvrir ChatGPT">IA</button>
-            <button type="button" id="camera-open" class="primary" hidden>Caméra</button>
-            <button type="button" id="chat-reading-toggle" hidden>Lecture</button>
             <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
             <span class="calc-mode-indicator" title="Balayer vers la gauche pour ouvrir ChatGPT">Δi</span>
             <span class="calc-battery" aria-hidden="true"></span>
@@ -461,15 +466,21 @@
               </div>
             </div>
           </section>
-          <section id="chat" class="view" aria-label="Écran ChatGPT" aria-hidden="true" inert>
-            <p id="chat-message" role="status" hidden></p>
-            <p id="chat-photo-status" role="status" hidden></p>
-            <p id="chat-reading-status" role="status" hidden></p>
-            <div id="chat-camera-menu" role="group" aria-label="Caméra web Atelier" hidden>
-              <button id="chat-menu-camera" type="button" class="primary">Caméra web · Atelier</button>
-              <button id="chat-menu-close" type="button">Fermer</button>
-            </div>
-          </section>
+          <div id="chat-layout" aria-hidden="true" inert>
+            <section id="chat" aria-label="Écran ChatGPT">
+              <p id="chat-message" role="status" hidden></p>
+              <p id="chat-photo-status" role="status" hidden></p>
+              <p id="chat-reading-status" role="status" hidden></p>
+              <div id="chat-camera-menu" role="group" aria-label="Caméra web Atelier" hidden>
+                <button id="chat-menu-camera" type="button" class="primary">Caméra web · Atelier</button>
+                <button id="chat-menu-close" type="button">Fermer</button>
+              </div>
+            </section>
+            <nav id="chat-controls" class="chat-controls" aria-label="Mode principal">
+              <button type="button" id="camera-open" class="primary" hidden>Caméra</button>
+              <button type="button" id="chat-reading-toggle" hidden>Lecture</button>
+            </nav>
+          </div>
           <section id="camera" class="view" aria-label="Aperçu photo pour ChatGPT" hidden>
             <div id="camera-preview">
               <video id="camera-video" autoplay muted playsinline webkit-playsinline disablepictureinpicture
@@ -562,6 +573,7 @@
   let photoURL = null;
   let calibrationSample = null;
   let layoutPending = false;
+  let chatViewportTimer = 0;
   let routeWatcher = 0;
   let caretFrame = 0;
   let composing = false;
@@ -623,6 +635,16 @@
     if (layoutPending || app.hidden) return;
     layoutPending = true;
     requestAnimationFrame(resize);
+  }
+
+  function refreshChatViewport() {
+    if (mode !== 'chat' || app.hidden) return;
+    queueResize();
+    // Safari peut publier la hauteur visible après l’animation du clavier.
+    window.clearTimeout(chatViewportTimer);
+    chatViewportTimer = window.setTimeout(() => {
+      if (mode === 'chat') queueResize();
+    }, 350);
   }
 
   const mathDemoSeriesLength = 30;
@@ -1065,7 +1087,12 @@
       showMessage('chat-message', available ? '' : 'Ouvrez ChatGPT en plein écran pour continuer.');
       connectChatCamera(available ? frame.contentDocument : null);
       connectChatReading(available ? frame.contentDocument : null);
-      if (available) enableModeSwipes(frame.contentDocument);
+      if (available) {
+        const doc = frame.contentDocument;
+        enableModeSwipes(doc);
+        doc.addEventListener('focusin', refreshChatViewport);
+        doc.addEventListener('focusout', refreshChatViewport);
+      }
     });
     get('chat').append(frame);
   }
@@ -1086,9 +1113,12 @@
     }
 
     // Le cadre garde son contexte et sa taille pendant les allers-retours.
-    const chat = get('chat');
+    const chat = get('chat-layout');
     chat.setAttribute('aria-hidden', String(mode !== 'chat'));
     chat.toggleAttribute('inert', mode !== 'chat');
+    const menuToggle = get('screen-menu-toggle');
+    const menuParent = get(mode === 'chat' ? 'chat-controls' : 'mode-switch');
+    if (menuToggle.parentElement !== menuParent) menuParent.append(menuToggle);
 
     const mainMode = mode === 'camera' || mode === 'chat' ? 'chat' : 'calc';
     get('camera-open').hidden = mode !== 'chat';
@@ -1098,8 +1128,13 @@
       button.setAttribute('aria-pressed', String(button.dataset.mode === mainMode));
     }
 
-    if (mode === 'chat') loadChat();
-    else get(mode).scrollTop = 0;
+    if (mode === 'chat') {
+      loadChat();
+      refreshChatViewport();
+    } else {
+      window.clearTimeout(chatViewportTimer);
+      get(mode).scrollTop = 0;
+    }
   }
 
   const swipeControlSelector = [
