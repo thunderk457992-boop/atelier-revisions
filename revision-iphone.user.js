@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.19
+// @version      1.2.6.20
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.19';
+  const atelierVersion = '1.2.6.20';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -293,6 +293,8 @@
       }
       #calc-caret {
         position: absolute; top: 50%; transform: translateY(-50%);
+      }
+      #calc-caret, .math-demo-caret {
         width: ${caretSize}px; height: ${caretSize}px; background: #000;
         animation: calc-caret-blink 1s step-end infinite;
       }
@@ -300,7 +302,7 @@
         0%, 100% { opacity: 1; }
         50% { opacity: 0; }
       }
-      @media (prefers-reduced-motion: reduce) { #calc-caret { animation: none; } }
+      @media (prefers-reduced-motion: reduce) { #calc-caret, .math-demo-caret { animation: none; } }
       #calc-caret-measure { position: absolute; visibility: hidden; white-space: pre; }
       #answer {
         display: block; max-width: 48%; margin: 0 6px;
@@ -322,6 +324,12 @@
       .math-demo-operation, .math-demo-result { display: block; }
       .math-demo-operation { text-align: left; }
       .math-demo-result { text-align: right; }
+      #math-demo-typing {
+        padding: 1px 7px 2px; font: 16px/1 'Atelier VT323', monospace;
+        white-space: pre-wrap; overflow-wrap: anywhere;
+      }
+      .math-demo-caret { display: inline-block; }
+      #math-demo-typing:not([hidden]) ~ .calc-workspace:not(:focus-within) #calc-caret { visibility: hidden; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
       #chat { overflow: hidden; }
       #chat[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
@@ -434,6 +442,7 @@
               <div class="calc-current-session">
                 <ol id="math-demo-operations" class="math-demo-operations" role="list" aria-label="Calculs de la démonstration"
                   aria-live="polite" aria-relevant="additions" hidden></ol>
+                <div id="math-demo-typing" aria-hidden="true" hidden><span id="math-demo-typed"></span><span class="math-demo-caret"></span></div>
                 <label for="expression" class="calc-expression-label">Calcul scientifique</label>
                 <div class="calc-workspace">
                   <div class="calc-entry">
@@ -618,6 +627,7 @@
   const mathDemoHistoryLimit = mathDemoSeriesLength * mathDemoSeriesCount;
   const mathDemoOpeningDelay = 10_000;
   const mathDemoDelay = 60_000;
+  const mathDemoCharacterDelay = 85;
 
   function logarithmDemo(series, row) {
     const a = 2 + 3 * series + Math.floor(row / 10);
@@ -743,6 +753,8 @@
   const mathDemoResults = get('math-demo-results');
   const mathDemoOperations = get('math-demo-operations');
   const mathDemoArchive = get('math-demo-archive');
+  const mathDemoTyping = get('math-demo-typing');
+  const mathDemoTyped = get('math-demo-typed');
   const calculatorView = get('calc');
   const demoStorageKey = `${storageKey}.demo.${settings.mathDemoChapter}`;
   let demoIndex = 0;
@@ -750,6 +762,8 @@
   let demoTimer = null;
   let demoStepStarted = 0;
   let demoRemaining = mathDemoOpeningDelay;
+  let demoTyping = null;
+  let demoTypingTimer = null;
 
   function loadDemoProgress() {
     try {
@@ -761,6 +775,8 @@
   }
 
   function suspendMathDemo() {
+    window.clearTimeout(demoTypingTimer);
+    demoTypingTimer = null;
     if (demoTimer === null) return;
     window.clearTimeout(demoTimer);
     demoTimer = null;
@@ -805,15 +821,40 @@
     mathDemoResults.scrollTop = mathDemoResults.scrollHeight;
   }
 
-  function appendDemoOperation() {
-    const following = mathDemoResults.scrollHeight - mathDemoResults.scrollTop - mathDemoResults.clientHeight <= 4;
-    mathDemoOperations.append(demoOperationItem(demoIndex++));
-    if (following || shadow.activeElement === expression) mathDemoResults.scrollTop = mathDemoResults.scrollHeight;
+  function finishDemoOperation() {
+    mathDemoTyping.hidden = true;
+    mathDemoOperations.append(demoTyping.item);
+    demoTyping = null;
+    demoIndex++;
     try {
       if (demoIndex > loadDemoProgress()) localStorage.setItem(demoStorageKey, String(demoIndex));
     } catch {
       // L’historique de la séance reste accessible en mémoire.
     }
+  }
+
+  function advanceDemoTyping() {
+    demoTypingTimer = null;
+    if (!mathDemoCanRun()) return;
+
+    const following = mathDemoResults.scrollHeight - mathDemoResults.scrollTop - mathDemoResults.clientHeight <= 4;
+    const {characters, position} = demoTyping;
+    if (position === characters.length) {
+      finishDemoOperation();
+    } else {
+      mathDemoTyped.textContent += characters[position];
+      mathDemoTyping.hidden = false;
+      demoTyping.position++;
+      demoTypingTimer = window.setTimeout(advanceDemoTyping, mathDemoCharacterDelay);
+    }
+    if (following || shadow.activeElement === expression) mathDemoResults.scrollTop = mathDemoResults.scrollHeight;
+  }
+
+  function startDemoTyping() {
+    const item = demoOperationItem(demoIndex);
+    demoTyping = {item, characters: Array.from(item.firstElementChild.textContent), position: 0};
+    mathDemoTyped.textContent = '';
+    advanceDemoTyping();
   }
 
   function mathDemoCanRun() {
@@ -827,6 +868,9 @@
       return;
     }
     if (!demoInitialized) prepareDemoHistory();
+    if (demoTyping && demoTypingTimer === null) {
+      demoTypingTimer = window.setTimeout(advanceDemoTyping, mathDemoCharacterDelay);
+    }
     if (demoTimer !== null) return;
 
     demoStepStarted = performance.now();
@@ -834,7 +878,7 @@
       demoTimer = null;
       demoRemaining = 0;
       if (!mathDemoCanRun()) return;
-      appendDemoOperation();
+      if (!demoTyping) startDemoTyping();
       demoRemaining = mathDemoDelay;
       syncMathDemo();
     }, demoRemaining);

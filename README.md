@@ -19,7 +19,7 @@ Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la d
 
 ## Démonstration mathématique
 
-La calculatrice ouvre la **Démo pédagogique** par défaut. Au lancement, le curseur carré marque la ligne de saisie vide. La première opération apparaît après 10 secondes au premier plan, puis une nouvelle s’ajoute toutes les 60 secondes. Le calcul est à gauche, le résultat à droite sur la ligne suivante, puis le curseur avance sous le pointillé.
+La calculatrice ouvre la **Démo pédagogique** par défaut. Au lancement, le curseur carré marque la ligne de saisie vide. Après 10 secondes au premier plan, l’expression s’écrit caractère par caractère et le curseur avance avec elle. Le résultat s’affiche ensuite à droite sur la ligne suivante, puis le curseur passe sous le pointillé. Une nouvelle expression commence toutes les 60 secondes.
 
 Chaque série compte 30 opérations. La suivante commence automatiquement et les résultats précédents restent accessibles en remontant la liste. Après rechargement, la séance commence sur une ligne vide et les 120 derniers calculs du chapitre restent consultables au-dessus si le navigateur autorise le stockage local.
 
