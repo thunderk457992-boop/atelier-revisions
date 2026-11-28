@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.27
+// @version      1.2.6.28
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.27';
+  const atelierVersion = '1.2.6.28';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -239,11 +239,14 @@
       }
       #app {
         position: absolute; overflow: hidden; background: #ecefe5; color: #183027;
-        overscroll-behavior: contain; pointer-events: auto;
+        overscroll-behavior: none; pointer-events: auto;
+        -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
         --safe-side: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
         padding: env(safe-area-inset-top, 0px) var(--safe-side) max(16px, env(safe-area-inset-bottom, 0px));
         scrollbar-width: thin;
       }
+      #app :is(input, textarea, select, [contenteditable]):focus,
+      #chat iframe { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
       .display {
         position: relative; margin: 0 auto; flex: none; overflow: hidden; width: 320px; height: 240px;
         background: #16352d; color: #e6f5db; box-shadow: 0 4px 16px #172e2526;
@@ -325,7 +328,6 @@
         touch-action: none; overscroll-behavior: none;
         -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
       }
-      #expression:focus { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
       #calc[data-math-demo] .calc-current-session { min-height: 100%; }
       .math-demo-operations {
         list-style: none; margin: 0; padding: 0 var(--calc-gutter);
@@ -399,7 +401,7 @@
         place-items: center; pointer-events: none; background: #101721;
       }
       .camera-feedback {
-        max-height: 48px; overflow: auto; overscroll-behavior: contain;
+        max-height: 48px; overflow: auto; overscroll-behavior: none;
         background: #101721; font-size: 11px;
       }
       .camera-feedback p { margin: 0; padding: 2px 5px; }
@@ -451,7 +453,7 @@
       }
       .panel p { margin: 0 0 8px; }
       .error { color: #852e18; margin: 6px 0 0; }
-      .overlay-panel { z-index: 4; padding: 7px; background: #f7faf2; color: #183027; }
+      .overlay-panel { z-index: 4; padding: 7px; background: #f7faf2; color: #183027; overscroll-behavior: none; }
       #display[data-screen="chat"] .overlay-panel:not([data-standalone]) { inset: 0 0 var(--chat-bar); }
       .overlay-panel p { font-size: 12px; }
       .overlay-panel .toolbar { margin-top: 6px; }
@@ -1331,6 +1333,27 @@
   for (const type of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'contextmenu']) {
     screen.addEventListener(type, lockCalculatorTouch, {capture: true, passive: false});
   }
+
+  let safariEdgeTouch = null;
+  app.addEventListener('touchstart', event => {
+    if (event.target !== app || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    const {left, right} = app.getBoundingClientRect();
+    // Un geste commencé au bord du fond reste disponible pour l’historique de Safari.
+    safariEdgeTouch = touch.clientX - left <= 20 || right - touch.clientX <= 20 ? touch.identifier : null;
+  }, {passive: true});
+
+  app.addEventListener('touchmove', event => {
+    if (!event.cancelable || event.touches.length !== 1 ||
+        (event.target === app && event.touches[0].identifier === safariEdgeTouch) ||
+        event.target.closest?.('#calc, .overlay-panel, .camera-feedback, iframe') ||
+        event.target.closest?.(swipeControlSelector)) return;
+    event.preventDefault();
+  }, {passive: false});
+
+  app.addEventListener('contextmenu', event => {
+    if (event.cancelable && !event.target.closest?.(swipeControlSelector)) event.preventDefault();
+  });
 
   function updateCameraControls() {
     cameraVideo.hidden = !(stream || cameraStarting);
