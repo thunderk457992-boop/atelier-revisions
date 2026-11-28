@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.37
+// @version      1.2.6.38
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.37';
+  const atelierVersion = '1.2.6.38';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -1363,7 +1363,10 @@
       const vertical = Math.abs(touch.clientY - gesture.y);
       if (Math.abs(horizontal) < 48 || Math.abs(horizontal) < vertical * 1.5) return;
       if (mode === 'calc' && horizontal < 0) selectMode('chat');
-      if (mode === 'chat' && horizontal > 0) selectMode('calc');
+      if (mode === 'chat' && horizontal > 0) {
+        selectMode('calc');
+        restartCalculatorStandbyTimer();
+      }
     }, passive);
   }
 
@@ -1401,7 +1404,7 @@
   }
 
   function recordCalculatorActivity(event) {
-    if (!event.isTrusted) return;
+    if (calcStandbyTimer === null || !event.isTrusted) return;
     if (event.target !== calcEdit) {
       if (!calculatorView.contains(event.target)) return;
       const y = event.changedTouches?.[0]?.clientY ?? event.clientY;
@@ -1421,7 +1424,6 @@
       return;
     }
     clearCalculatorStandby();
-    restartCalculatorStandbyTimer();
     if (event.detail === 0) calcEdit.focus({preventScroll: true});
   });
   calcWake.addEventListener('touchstart', ({touches}) => {
@@ -1438,13 +1440,8 @@
     firstWakeTap = null;
     wakeTouch = null;
   }, {passive: true});
-  for (const type of ['pointerdown', 'touchstart', 'click', 'input', 'keydown', 'wheel']) {
+  for (const type of ['pointerdown', 'touchstart', 'touchmove', 'touchend', 'click', 'input', 'keydown', 'wheel']) {
     screen.addEventListener(type, recordCalculatorActivity, {passive: true});
-  }
-  for (const type of ['touchmove', 'touchend']) {
-    screen.addEventListener(type, event => {
-      if (calcStandbyTimer !== null) recordCalculatorActivity(event);
-    }, {passive: true});
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clearCalculatorStandby();
