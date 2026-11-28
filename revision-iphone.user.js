@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.26
+// @version      1.2.6.27
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.26';
+  const atelierVersion = '1.2.6.27';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -321,6 +321,11 @@
       #calc[data-math-demo] #math-demo-results {
         flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-anchor: none;
       }
+      #display[data-screen="calc"] :is(#calc, .mode-switch, #math-demo-results) {
+        touch-action: none; overscroll-behavior: none;
+        -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+      }
+      #expression:focus { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
       #calc[data-math-demo] .calc-current-session { min-height: 100%; }
       .math-demo-operations {
         list-style: none; margin: 0; padding: 0 var(--calc-gutter);
@@ -1312,6 +1317,21 @@
 
   enableModeSwipes(screen);
 
+  function lockCalculatorTouch(event) {
+    if (mode !== 'calc' || app.hidden || !calibrationForm.hidden ||
+        !event.target.closest?.('#calc, .mode-switch') || !event.cancelable) return;
+    if (event.type === 'touchstart' && event.touches.length < 2) return;
+    if ((event.type === 'touchend' || event.type === 'contextmenu') &&
+        event.target.closest(swipeControlSelector)) return;
+
+    // Annuler le geste natif sans empêcher le détecteur de balayage de recevoir les événements.
+    event.preventDefault();
+  }
+
+  for (const type of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'contextmenu']) {
+    screen.addEventListener(type, lockCalculatorTouch, {capture: true, passive: false});
+  }
+
   function updateCameraControls() {
     cameraVideo.hidden = !(stream || cameraStarting);
     get('camera-placeholder').hidden = Boolean(photo || (stream && !cameraVideo.paused));
@@ -2075,13 +2095,6 @@
     const button = event.target.closest('[data-mode]');
     if (button) selectMode(button.dataset.mode);
   });
-
-  for (const indicator of shadow.querySelectorAll('#calc-auto-status, .calc-mode-indicator')) {
-    indicator.addEventListener('touchend', event => {
-      // Safari peut rediriger le clic tactile vers le champ voisin.
-      if (event.cancelable) event.preventDefault();
-    }, {passive: false});
-  }
 
   function setScreenMenu(open) {
     const menu = get('screen-menu');
