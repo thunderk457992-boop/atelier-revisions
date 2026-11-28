@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.6
+// @version      1.2.6.7
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,12 +20,12 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.6';
+  const atelierVersion = '1.2.6.7';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
   const target = { width: 57, height: 43 };
-  const defaults = { width: 342, height: 258, unit: 'DEG', history: [], autoExercise: true, exerciseChapter: 'suites' };
+  const defaults = { width: 342, height: 258, unit: 'DEG', history: [], mathDemoEnabled: false, mathDemoChapter: 'logarithmes' };
   const storageKey = 'atelier-revisions-iphone.v1';
   const activeAttribute = 'data-atelier-revisions-active';
   const shortcut = '#revision';
@@ -35,151 +35,15 @@
   const format = value => String(Number(value.toPrecision(11)));
   const fail = message => { throw new Error(message); };
 
-  const exerciseChapters = new Map([
-    ['suites', { label: 'Suites', exercises: [
-      {
-        prompt: 'u₀ = 2 et uₙ₊₁ = 0,5uₙ + 3. Montrer que la suite converge et trouver sa limite.',
-        steps: [
-          'Le point fixe vérifie x = 0,5x + 3, donc x = 6. Posons vₙ = uₙ − 6.',
-          'v₀ = −4 et vₙ₊₁ = 0,5vₙ. Donc vₙ = −4 × (0,5)ⁿ.',
-          'Ainsi uₙ = 6 − 4 × (0,5)ⁿ. Comme 0 < 0,5 < 1, (0,5)ⁿ tend vers 0. La limite est 6.',
-        ],
-      },
-      {
-        prompt: 'u₀ = 0 et uₙ₊₁ = 2uₙ + 1. Prouver par récurrence que uₙ = 2ⁿ − 1 pour tout n ≥ 0.',
-        steps: [
-          'Initialisation. Pour n = 0, 2⁰ − 1 = 0 = u₀.',
-          'Hérédité. Si uₙ = 2ⁿ − 1, alors uₙ₊₁ = 2(2ⁿ − 1) + 1 = 2ⁿ⁺¹ − 1.',
-          'La propriété est vraie au rang 0 et héréditaire. Elle est donc vraie pour tout n ≥ 0.',
-        ],
-      },
-    ] }],
-    ['limites', { label: 'Limites et continuité', exercises: [
-      {
-        prompt: 'Calculer la limite en +∞ de f(x) = (3x² − x + 1)/(x² + 4).',
-        steps: [
-          'Pour x > 0, divisons le numérateur et le dénominateur par x².',
-          'On obtient (3 − 1/x + 1/x²)/(1 + 4/x²). Les termes en 1/x et 1/x² tendent vers 0.',
-          'Le dénominateur tend vers 1, qui est non nul. La limite du quotient est 3.',
-        ],
-      },
-      {
-        prompt: 'Montrer que f(x) = x³ + x − 1 s’annule une seule fois dans [0 ; 1].',
-        steps: [
-          'f est un polynôme, donc continue. On a f(0) = −1 et f(1) = 1.',
-          'Le théorème des valeurs intermédiaires donne une solution dans ]0 ; 1[.',
-          'f′(x) = 3x² + 1 > 0. La fonction est strictement croissante, donc la solution est unique.',
-        ],
-      },
-    ] }],
-    ['derivees', { label: 'Dérivation et convexité', exercises: [
-      {
-        prompt: 'Étudier les variations de f(x) = x³ − 3x sur ℝ.',
-        steps: [
-          'f′(x) = 3x² − 3 = 3(x − 1)(x + 1). Elle s’annule en −1 et 1.',
-          'f′ est positive pour x < −1 ou x > 1, et négative pour −1 < x < 1.',
-          'f croît jusqu’à −1, décroît jusqu’à 1, puis croît. Ses extrema locaux valent f(−1) = 2 et f(1) = −2.',
-        ],
-      },
-      {
-        prompt: 'Étudier la convexité de f(x) = x³ − 6x². Trouver le point d’inflexion.',
-        steps: [
-          'f′(x) = 3x² − 12x, puis f″(x) = 6x − 12 = 6(x − 2).',
-          'Le signe de f″ est négatif pour x < 2 et positif pour x > 2. f est d’abord concave, puis convexe.',
-          'La convexité change en x = 2. Comme f(2) = 8 − 24 = −16, le point d’inflexion est (2 ; −16).',
-        ],
-      },
-    ] }],
-    ['exp-ln', { label: 'Exponentielle et logarithme', exercises: [
-      {
-        prompt: 'Résoudre ln(x − 1) + ln(x + 1) = ln(8).',
-        steps: [
-          'Les deux arguments des logarithmes doivent être strictement positifs. Le domaine est x > 1.',
-          'La somme vaut ln((x − 1)(x + 1)). Le logarithme est injectif, donc x² − 1 = 8.',
-          'x² = 9 donne x = −3 ou x = 3. Seul x = 3 appartient au domaine.',
-        ],
-      },
-      {
-        prompt: 'Résoudre e^(2x) − 5e^x + 6 = 0 sur ℝ.',
-        steps: [
-          'Posons t = e^x > 0. Comme e^(2x) = t², l’équation devient t² − 5t + 6 = 0.',
-          'On factorise en (t − 2)(t − 3) = 0. Les deux racines, 2 et 3, sont positives.',
-          'On revient à x en prenant le logarithme. Les solutions sont ln(2) et ln(3).',
-        ],
-      },
-    ] }],
-    ['integrales', { label: 'Primitives et intégrales', exercises: [
-      {
-        prompt: 'Calculer l’intégrale de 0 à 1 de 3x² − 2x + 1.',
-        steps: [
-          'Une primitive de 3x² est x³ et une primitive de −2x est −x².',
-          'En ajoutant une primitive de 1, on obtient F(x) = x³ − x² + x.',
-          'L’intégrale vaut F(1) − F(0) = (1 − 1 + 1) − 0 = 1.',
-        ],
-      },
-      {
-        prompt: 'Calculer par intégration par parties l’intégrale de 0 à 1 de x e^x.',
-        steps: [
-          'Prenons u(x) = x et v′(x) = e^x. Alors u′(x) = 1 et v(x) = e^x.',
-          'L’intégrale vaut [x e^x] de 0 à 1, moins l’intégrale de 0 à 1 de e^x.',
-          'Le premier terme vaut e et le second vaut e − 1. Le résultat est e − (e − 1) = 1.',
-        ],
-      },
-    ] }],
-    ['probabilites', { label: 'Probabilités', exercises: [
-      {
-        prompt: 'Cinq essais indépendants ont chacun une probabilité de succès de 0,2. Calculer la probabilité de deux succès.',
-        steps: [
-          'Le nombre X de succès suit une loi binomiale de paramètres 5 et 0,2.',
-          'Il y a 5 × 4 ÷ 2 = 10 façons de placer les deux succès. Chaque scénario vaut (0,2)² × (0,8)³.',
-          'P(X = 2) = 10 × 0,04 × 0,512 = 0,2048, soit 20,48 %.',
-        ],
-      },
-      {
-        prompt: 'A produit 40 % des pièces et B le reste. Leurs taux de défaut sont 5 % et 10 %. Parmi les pièces défectueuses, quelle part vient de A ?',
-        steps: [
-          'Notons D le défaut. P(A ∩ D) = 0,4 × 0,05 = 0,02. Pour B, on obtient 0,6 × 0,10 = 0,06.',
-          'Les productions A et B forment une partition. P(D) = 0,02 + 0,06 = 0,08.',
-          'P(A | D) = P(A ∩ D)/P(D) = 0,02/0,08 = 0,25. Une pièce défectueuse sur quatre vient de A.',
-        ],
-      },
-    ] }],
-    ['espace', { label: 'Géométrie dans l’espace', exercises: [
-      {
-        prompt: 'Trouver le plan passant par A(1 ; 0 ; −2) de vecteur normal (2 ; −1 ; 3). B(0 ; 1 ; −1) y appartient-il ?',
-        steps: [
-          'Le vecteur normal donne une équation de la forme 2x − y + 3z + d = 0.',
-          'En A, 2 − 6 + d = 0, donc d = 4. Le plan est 2x − y + 3z + 4 = 0.',
-          'En B, le membre de gauche vaut 0 − 1 − 3 + 4 = 0. B appartient donc au plan.',
-        ],
-      },
-      {
-        prompt: 'Trouver l’intersection du plan x + y + z = 4 et de la droite (1 + t ; 2 − t ; t), avec t réel.',
-        steps: [
-          'Remplaçons x, y et z par les coordonnées de la droite dans l’équation du plan.',
-          '(1 + t) + (2 − t) + t = 4 donne 3 + t = 4, donc t = 1 est l’unique solution.',
-          'Pour t = 1, on obtient le point (2 ; 1 ; 1), dont les coordonnées ont pour somme 4.',
-        ],
-      },
-    ] }],
-    ['trigonometrie', { label: 'Trigonométrie', exercises: [
-      {
-        prompt: 'Résoudre 2 cos(x) = 1 pour x dans [0 ; 2π[. Les angles sont en radians.',
-        steps: [
-          'L’équation équivaut à cos(x) = 1/2. Sur le cercle, cos(π/3) = 1/2.',
-          'Le cosinus est pair. Les angles solutions sont π/3 et −π/3, à des multiples de 2π près.',
-          'Dans [0 ; 2π[, on retient π/3 et 2π − π/3 = 5π/3.',
-        ],
-      },
-      {
-        prompt: 'Déterminer la tangente à f(x) = sin(2x) au point d’abscisse π/4. Les angles sont en radians.',
-        steps: [
-          'Par dérivation d’une fonction composée, f′(x) = 2 cos(2x).',
-          'En x = π/4, la pente vaut 2 cos(π/2) = 0 et l’ordonnée vaut sin(π/2) = 1.',
-          'La tangente est horizontale et passe par (π/4 ; 1). Son équation est y = 1.',
-        ],
-      },
-    ] }],
+  const mathDemoChapters = new Map([
+    ['logarithmes', {label: 'Logarithmes népériens', operation: logarithmDemo}],
+    ['exponentielles', {label: 'Exponentielles', operation: exponentialDemo}],
+    ['fractions', {label: 'Fractions', operation: fractionDemo}],
+    ['puissances', {label: 'Puissances', operation: powerDemo}],
+    ['racines', {label: 'Racines carrées', operation: squareRootDemo}],
+    ['suites', {label: 'Suites', operation: sequenceDemo}],
+    ['trigonometrie', {label: 'Trigonométrie', operation: trigonometryDemo}],
+    ['second-degre', {label: 'Équations du second degré', operation: quadraticDemo}],
   ]);
 
   function loadPreferences() {
@@ -191,8 +55,8 @@
         unit: saved.unit === 'RAD' ? 'RAD' : 'DEG',
         history: Array.isArray(saved.history) ? saved.history.filter(row =>
           row && typeof row.expression === 'string' && Number.isFinite(row.value)).slice(0, 60) : [],
-        autoExercise: saved.autoExercise !== false,
-        exerciseChapter: exerciseChapters.has(saved.exerciseChapter) ? saved.exerciseChapter : defaults.exerciseChapter,
+        mathDemoEnabled: saved.mathDemoEnabled === true,
+        mathDemoChapter: mathDemoChapters.has(saved.mathDemoChapter) ? saved.mathDemoChapter : defaults.mathDemoChapter,
       };
     } catch {
       return { ...defaults, history: [] };
@@ -442,22 +306,21 @@
       #calc-note { flex: 0 0 100%; margin: 0 0 3px; padding-inline: 6px;
         color: #314d73; font: 17px/1.12 'Atelier VT323', monospace; }
       #calc-note:empty { display: none; }
-      #calc-exercise {
-        margin: 4px 6px 6px; padding: 5px 7px;
-        border: 1px solid #b5c5df; border-radius: 6px; background: #e6eefc;
-        font: 13px/1.3 system-ui, sans-serif;
+      #math-demo {
+        margin: 4px 6px 6px; padding: 5px 7px; border: 1px solid #b5c5df;
+        border-radius: 6px; background: #e6eefc; font: 13px/1.3 system-ui, sans-serif;
       }
-      .exercise-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-      #exercise-chapter-label { margin: 2px 0 4px; color: #314d73; font-size: 12px; }
-      #exercise-content { max-height: 96px; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
-      #exercise-prompt { margin: 0; font-weight: 600; }
-      #exercise-steps { margin: 4px 0 0; padding-inline-start: 20px; }
-      #exercise-steps li + li { margin-top: 4px; }
-      #exercise-settings { margin-top: 8px; font-size: 12px; }
-      #calculator-tools[hidden] + #exercise-settings { display: none; }
-      #exercise-settings label { display: block; }
-      #auto-exercise-enabled { margin: 0 4px 0 0; vertical-align: middle; }
-      #exercise-chapter { max-width: 100%; }
+      .math-demo-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+      #math-demo-caption { margin: 2px 0 4px; color: #314d73; font-size: 12px; }
+      #math-demo-results { max-height: 96px; overflow: auto; overscroll-behavior: contain; }
+      #math-demo-operations { list-style: none; margin: 0; padding: 0; }
+      #math-demo-operations li { padding: 3px 1px; overflow-wrap: anywhere; }
+      #math-demo-operations li + li { border-top: 1px solid #c6d3eb; }
+      #math-demo-settings { margin-top: 8px; font-size: 12px; }
+      #calculator-tools[hidden] + #math-demo-settings { display: none; }
+      #math-demo-settings label { display: block; }
+      #math-demo-enabled { margin: 0 4px 0 0; vertical-align: middle; }
+      #math-demo-chapter { max-width: 100%; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
       #graph-output { position: relative; }
       canvas { display: block; width: 240px; height: 180px; margin-inline: auto; }
@@ -592,15 +455,14 @@
                 <div class="keys" id="function-keys" aria-label="Fonctions scientifiques" hidden></div>
               </div>
             </div>
-            <section id="calc-exercise" aria-labelledby="exercise-title" hidden>
-              <div class="exercise-toolbar">
-                <strong id="exercise-title">Exercice automatique</strong>
-                <button id="exercise-playback" type="button">Pause</button>
+            <section id="math-demo" aria-labelledby="math-demo-title" hidden>
+              <div class="math-demo-toolbar">
+                <strong id="math-demo-title">Démo automatique</strong>
+                <button id="math-demo-playback" type="button">Pause</button>
               </div>
-              <p id="exercise-chapter-label"></p>
-              <div id="exercise-content" role="region" aria-label="Énoncé et étapes de résolution" tabindex="0">
-                <p id="exercise-prompt"></p>
-                <ol id="exercise-steps" aria-live="polite" aria-relevant="additions"></ol>
+              <p id="math-demo-caption"></p>
+              <div id="math-demo-results" role="region" aria-label="Opérations et résultats" tabindex="0">
+                <ol id="math-demo-operations" aria-live="polite" aria-relevant="additions"></ol>
               </div>
             </section>
           </section>
@@ -710,10 +572,10 @@
               <button type="button" data-mode="stats" aria-pressed="false">Stats</button>
               <button type="button" data-mode="history" aria-pressed="false">Historique</button>
             </nav>
-            <div id="exercise-settings">
-              <label><input id="auto-exercise-enabled" type="checkbox"> Exercice automatique</label>
-              <label for="exercise-chapter">Chapitre de maths</label>
-              <select id="exercise-chapter" class="field"></select>
+            <div id="math-demo-settings">
+              <label><input id="math-demo-enabled" type="checkbox"> Démo automatique</label>
+              <label for="math-demo-chapter">Chapitre de maths</label>
+              <select id="math-demo-chapter" class="field"></select>
             </div>
             <div id="chat-actions" class="toolbar" hidden>
               <button id="chat-full" type="button">Ouvrir en plein écran</button>
@@ -855,101 +717,227 @@
     get('unit-label').textContent = settings.unit;
   }
 
-  const exerciseStepDelay = 60_000;
-  const exercisePanel = get('calc-exercise');
-  const exerciseContent = get('exercise-content');
-  const exerciseSteps = get('exercise-steps');
-  const exercisePlayback = get('exercise-playback');
-  const exerciseEnabled = get('auto-exercise-enabled');
-  const exerciseChapter = get('exercise-chapter');
+  const mathDemoSeriesLength = 30;
+  const mathDemoSeriesCount = 4;
+  const mathDemoDelay = 60_000;
+
+  function logarithmDemo(series, row) {
+    const group = Math.floor(row / 5);
+    const a = 2 + series + group;
+    const b = 3 + series;
+    const power = 2 + series;
+    const exponent = group + series - 3;
+    return [
+      `ln(e^(${exponent})) = ${exponent}`,
+      `ln(${a}^${power}) = ${power} × ln(${a})`,
+      `ln(${a} × ${b}) = ln(${a}) + ln(${b})`,
+      `ln(${a}/${b}) = ln(${a}) − ln(${b})`,
+      `ln(1/${a}) = −ln(${a})`,
+    ][row % 5];
+  }
+
+  function exponentialDemo(series, row) {
+    const a = 1 + Math.floor(row / 5);
+    const b = 2 + series;
+    return [
+      `e^${a} × e^${b} = e^${a + b}`,
+      `e^${a + b}/e^${b} = e^${a}`,
+      `(e^${a})^${b} = e^${a * b}`,
+      `e^(ln(${a + b})) = ${a + b}`,
+      `e^(−${a + b}) = 1/e^${a + b}`,
+    ][row % 5];
+  }
+
+  function reducedFraction(numerator, denominator) {
+    let a = Math.abs(numerator);
+    let b = denominator;
+    while (b) [a, b] = [b, a % b];
+    const n = numerator / a;
+    const d = denominator / a;
+    return d === 1 ? String(n) : `${n}/${d}`;
+  }
+
+  function fractionDemo(series, row) {
+    const a = 1 + Math.floor(row / 5);
+    const b = a + 2;
+    const c = 3 + series;
+    const d = c + 1;
+    return [
+      `${a}/${b} + ${c}/${d} = ${reducedFraction(a * d + c * b, b * d)}`,
+      `${a}/${b} − ${c}/${d} = ${reducedFraction(a * d - c * b, b * d)}`,
+      `${a}/${b} × ${c}/${d} = ${reducedFraction(a * c, b * d)}`,
+      `(${a}/${b}) ÷ (${c}/${d}) = ${reducedFraction(a * d, b * c)}`,
+      `${a * c}/${b * c} = ${reducedFraction(a, b)}`,
+    ][row % 5];
+  }
+
+  function powerDemo(series, row) {
+    const a = 2 + series;
+    const p = 1 + Math.floor(row / 5);
+    return [
+      `${a}^${p} × ${a}^2 = ${a}^${p + 2} = ${a ** (p + 2)}`,
+      `${a}^${p + 2}/${a}^${p} = ${a}^2 = ${a ** 2}`,
+      `(${a}^${p})^2 = ${a}^${2 * p} = ${a ** (2 * p)}`,
+      `${a}^(−${p}) = 1/${a}^${p} = 1/${a ** p}`,
+      `${a}^0 + ${a}^${p} = 1 + ${a ** p} = ${1 + a ** p}`,
+    ][row % 5];
+  }
+
+  function squareRootDemo(series, row) {
+    const m = 2 + Math.floor(row / 5);
+    const k = 2 + series;
+    const d = [2, 3, 5, 7][series];
+    const product = m * m * d;
+    return [
+      `√(${m * m}) = ${m}`,
+      `√(${product}) = ${m} × √(${d})`,
+      `√(${product})/√(${d}) = ${m}`,
+      `√(${product}) × √(${d}) = ${m * d}`,
+      `√(${product}) + √(${k * k * d}) = ${m + k} × √(${d})`,
+    ][row % 5];
+  }
+
+  function sequenceDemo(series, row) {
+    const term = 1 + (series + 1) * 2 ** row;
+    const subscript = number => String(number).replace(/\d/gu, digit => '₀₁₂₃₄₅₆₇₈₉'[digit]);
+    return `u${subscript(row + 1)} = 2 × u${subscript(row)} − 1 = 2 × ${term} − 1 = ${2 * term - 1}`;
+  }
+
+  const demoAngles = [
+    ['π/6', '1/2', '√(3)/2'], ['π/4', '√(2)/2', '√(2)/2'], ['π/3', '√(3)/2', '1/2'],
+    ['π/2', '1', '0'], ['2π/3', '√(3)/2', '−1/2'], ['3π/4', '√(2)/2', '−√(2)/2'],
+    ['5π/6', '1/2', '−√(3)/2'], ['π', '0', '−1'], ['7π/6', '−1/2', '−√(3)/2'],
+    ['5π/4', '−√(2)/2', '−√(2)/2'], ['4π/3', '−√(3)/2', '−1/2'], ['3π/2', '−1', '0'],
+  ];
+
+  function trigonometryDemo(series, row) {
+    const [angle, sine, cosine] = demoAngles[(3 * series + Math.floor(row / 5)) % demoAngles.length];
+    const oppositeSine = sine.startsWith('−') ? sine.slice(1) : (sine === '0' ? '0' : `−${sine}`);
+    return [
+      `sin(${angle}) = ${sine}`,
+      `cos(${angle}) = ${cosine}`,
+      `sin(−(${angle})) = ${oppositeSine}`,
+      `cos(−(${angle})) = ${cosine}`,
+      `sin(${angle})² + cos(${angle})² = 1`,
+    ][row % 5];
+  }
+
+  function quadraticDemo(series, row) {
+    const a = 1 + series + Math.floor(row / 5);
+    const b = a + 2;
+    return [
+      `x² − ${a + b}x + ${a * b} = 0 ⇒ x ∈ {${a} ; ${b}}`,
+      `x² + ${b - a}x − ${a * b} = 0 ⇒ x ∈ {−${b} ; ${a}}`,
+      `x² − ${a * a} = 0 ⇒ x ∈ {−${a} ; ${a}}`,
+      `x² − ${2 * a}x + ${a * a} = 0 ⇒ x = ${a}`,
+      `x² + ${a * a} = 0 ⇒ S = ∅ dans ℝ`,
+    ][row % 5];
+  }
+
+  const mathDemoPanel = get('math-demo');
+  const mathDemoResults = get('math-demo-results');
+  const mathDemoOperations = get('math-demo-operations');
+  const mathDemoPlayback = get('math-demo-playback');
+  const mathDemoEnabled = get('math-demo-enabled');
+  const mathDemoChapter = get('math-demo-chapter');
   const calculatorView = get('calc');
-  let exercise = null;
-  let exerciseTimer = null;
-  let exerciseStepStarted = 0;
+  let demoSeries = 0;
+  let demoRow = 0;
+  let demoPaused = false;
+  let demoTimer = null;
+  let demoStepStarted = 0;
+  let demoRemaining = mathDemoDelay;
 
-  function suspendExercise() {
-    if (exerciseTimer === null) return;
-    window.clearTimeout(exerciseTimer);
-    exerciseTimer = null;
-    exercise.remaining = Math.max(0, exercise.remaining - (performance.now() - exerciseStepStarted));
+  function suspendMathDemo() {
+    if (demoTimer === null) return;
+    window.clearTimeout(demoTimer);
+    demoTimer = null;
+    demoRemaining = Math.max(0, demoRemaining - (performance.now() - demoStepStarted));
   }
 
-  function startExercise(index) {
-    const {label, exercises} = exerciseChapters.get(settings.exerciseChapter);
-    const nextIndex = index % exercises.length;
-    const {prompt, steps} = exercises[nextIndex];
-    exercise = {index: nextIndex, steps, shown: 0, paused: false, remaining: exerciseStepDelay};
-    get('exercise-chapter-label').textContent = label;
-    get('exercise-prompt').textContent = prompt;
-    exerciseSteps.replaceChildren();
-    exerciseContent.scrollTop = 0;
-    exercisePlayback.textContent = 'Pause';
+  function resetMathDemo() {
+    suspendMathDemo();
+    demoSeries = 0;
+    demoRow = 0;
+    demoPaused = false;
+    demoRemaining = mathDemoDelay;
+    mathDemoOperations.replaceChildren();
+    mathDemoPlayback.textContent = 'Pause';
   }
 
-  function exerciseCanRun() {
-    return settings.autoExercise && !app.hidden && !calculatorView.hidden && !document.hidden;
+  function appendDemoOperation() {
+    if (demoRow === mathDemoSeriesLength) {
+      demoRow = 0;
+      demoSeries = (demoSeries + 1) % mathDemoSeriesCount;
+      mathDemoOperations.replaceChildren();
+      mathDemoResults.scrollTop = 0;
+    }
+    const following = mathDemoResults.scrollHeight - mathDemoResults.scrollTop - mathDemoResults.clientHeight <= 4;
+    const {label, operation} = mathDemoChapters.get(settings.mathDemoChapter);
+    const item = document.createElement('li');
+    item.textContent = operation(demoSeries, demoRow).replace(/-/gu, '−');
+    demoRow++;
+    mathDemoOperations.append(item);
+    get('math-demo-caption').textContent = `${label} · Série ${demoSeries + 1} · ${demoRow}/${mathDemoSeriesLength}`;
+    if (following) mathDemoResults.scrollTop = mathDemoResults.scrollHeight;
   }
 
-  function syncExercise() {
-    exercisePanel.hidden = !settings.autoExercise;
-    if (!exerciseCanRun() || exercise?.paused) {
-      suspendExercise();
+  function mathDemoCanRun() {
+    return settings.mathDemoEnabled && !demoPaused && !app.hidden && !calculatorView.hidden && !document.hidden;
+  }
+
+  function syncMathDemo() {
+    mathDemoPanel.hidden = !settings.mathDemoEnabled;
+    if (!mathDemoCanRun()) {
+      suspendMathDemo();
       return;
     }
-    if (!exercise) startExercise(0);
-    if (exerciseTimer !== null || exercise.shown === exercise.steps.length) return;
+    if (demoRow === 0) appendDemoOperation();
+    if (demoTimer !== null) return;
 
-    exerciseStepStarted = performance.now();
-    exerciseTimer = window.setTimeout(() => {
-      exerciseTimer = null;
-      exercise.remaining = 0;
-      if (!exerciseCanRun()) return;
-      const following = exerciseContent.scrollHeight - exerciseContent.scrollTop - exerciseContent.clientHeight <= 4;
-      const item = document.createElement('li');
-      item.textContent = exercise.steps[exercise.shown++];
-      exerciseSteps.append(item);
-      if (following) exerciseContent.scrollTop = exerciseContent.scrollHeight;
-      if (exercise.shown === exercise.steps.length) exercisePlayback.textContent = 'Exercice suivant';
-      exercise.remaining = exerciseStepDelay;
-      syncExercise();
-    }, exercise.remaining);
+    demoStepStarted = performance.now();
+    demoTimer = window.setTimeout(() => {
+      demoTimer = null;
+      demoRemaining = 0;
+      if (!mathDemoCanRun()) return;
+      appendDemoOperation();
+      demoRemaining = mathDemoDelay;
+      syncMathDemo();
+    }, demoRemaining);
   }
 
-  exerciseEnabled.checked = settings.autoExercise;
-  for (const [value, chapter] of exerciseChapters) {
+  mathDemoEnabled.checked = settings.mathDemoEnabled;
+  for (const [value, {label}] of mathDemoChapters) {
     const option = document.createElement('option');
     option.value = value;
-    option.textContent = chapter.label;
-    exerciseChapter.append(option);
+    option.textContent = label;
+    mathDemoChapter.append(option);
   }
-  exerciseChapter.value = settings.exerciseChapter;
-  exerciseEnabled.addEventListener('change', () => {
-    settings.autoExercise = exerciseEnabled.checked;
+  mathDemoChapter.value = settings.mathDemoChapter;
+  mathDemoEnabled.addEventListener('change', () => {
+    settings.mathDemoEnabled = mathDemoEnabled.checked;
+    resetMathDemo();
     savePreferences();
-    syncExercise();
+    syncMathDemo();
   });
-  exerciseChapter.addEventListener('change', () => {
-    if (!exerciseChapters.has(exerciseChapter.value) || exerciseChapter.value === settings.exerciseChapter) return;
-    suspendExercise();
-    settings.exerciseChapter = exerciseChapter.value;
+  mathDemoChapter.addEventListener('change', () => {
+    if (!mathDemoChapters.has(mathDemoChapter.value) || mathDemoChapter.value === settings.mathDemoChapter) return;
+    settings.mathDemoChapter = mathDemoChapter.value;
+    resetMathDemo();
     savePreferences();
-    exercise = null;
-    syncExercise();
+    syncMathDemo();
   });
-  exercisePlayback.addEventListener('click', () => {
-    if (exercise.shown === exercise.steps.length) startExercise(exercise.index + 1);
-    else {
-      exercise.paused = !exercise.paused;
-      exercisePlayback.textContent = exercise.paused ? 'Reprendre' : 'Pause';
-    }
-    syncExercise();
+  mathDemoPlayback.addEventListener('click', () => {
+    demoPaused = !demoPaused;
+    mathDemoPlayback.textContent = demoPaused ? 'Reprendre' : 'Pause';
+    syncMathDemo();
   });
 
-  const exerciseVisibility = new MutationObserver(syncExercise);
-  for (const view of [app, calculatorView]) exerciseVisibility.observe(view, {attributes: true, attributeFilter: ['hidden']});
-  document.addEventListener('visibilitychange', syncExercise);
-  window.addEventListener('pagehide', suspendExercise);
-  window.addEventListener('pageshow', syncExercise);
+  const mathDemoVisibility = new MutationObserver(syncMathDemo);
+  for (const view of [app, calculatorView]) mathDemoVisibility.observe(view, {attributes: true, attributeFilter: ['hidden']});
+  document.addEventListener('visibilitychange', syncMathDemo);
+  window.addEventListener('pagehide', suspendMathDemo);
+  window.addEventListener('pageshow', syncMathDemo);
 
   function calculate() {
     const source = expression.value.trim();

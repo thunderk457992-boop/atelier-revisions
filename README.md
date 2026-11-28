@@ -13,11 +13,11 @@ Les boutons **Calculatrice**, **ChatGPT** et **Menu** se trouvent dans le bandea
 
 Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la droite pour revenir à la calculatrice. Les champs de saisie, les boutons et l’écran de capture gardent leurs gestes habituels.
 
-## Exercices automatiques
+## Démonstration mathématique
 
-À l’ouverture de la calculatrice, l’énoncé apparaît dans **Exercice automatique**. Une étape s’ajoute toutes les 60 secondes tant que la calculatrice est au premier plan et que la démonstration est active. Faire défiler la correction pour relire les étapes. **Pause** arrête le décompte et **Reprendre** continue au même point. Après la dernière étape, **Exercice suivant** ouvre un autre énoncé du chapitre.
+Dans la calculatrice, ouvrir **Menu**, choisir **Chapitre de maths** et cocher **Démo automatique**. Le premier calcul et son résultat s’affichent aussitôt. Une opération s’ajoute toutes les 60 secondes tant que la calculatrice est au premier plan. Chaque série compte 30 opérations et la série suivante commence automatiquement à l’échéance suivante. Les opérations de la série en cours restent accessibles en faisant défiler la liste.
 
-Dans **Menu → Chapitre de maths**, choisir le chapitre étudié parmi les huit proposés. Le premier chapitre est **Suites**. La case **Exercice automatique** permet de désactiver la démonstration. Le chapitre et l’activation sont mémorisés sur l’appareil.
+**Pause** suspend le décompte. **Reprendre** le poursuit au même point. La case **Démo automatique** et le chapitre choisi sont mémorisés sur l’appareil. Les huit chapitres proposent quatre séries chacun. Les angles des exercices de trigonométrie sont exprimés en radians.
 
 ## Mode lecture ChatGPT
 
