@@ -13,6 +13,10 @@ Les boutons **Calculatrice**, **ChatGPT** et **Menu** se trouvent dans le bandea
 
 Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la droite pour revenir à la calculatrice. Les champs de saisie, les boutons et l’écran de capture gardent leurs gestes habituels.
 
+## Mode lecture ChatGPT
+
+Après un envoi, Atelier masque la zone de saisie quand le message et le début de la réponse sont visibles et que le brouillon est vide. **Écrire** réaffiche la zone de saisie. Ouvrir **Caméra** réactive aussi la saisie pour pouvoir joindre une nouvelle photo.
+
 ## Mises à jour depuis Safari
 
 Ouvrir **Userscripts → Mises à jour disponibles**, lancer la recherche et installer la version proposée. Le fichier `revision-iphone.meta.js` indique la version disponible et le fichier `revision-iphone.user.js` contient le script complet. L’extension propose une mise à jour quand la version publiée est plus récente que la copie installée.
