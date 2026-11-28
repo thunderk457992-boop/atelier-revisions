@@ -19,9 +19,11 @@ Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la d
 
 ## Démonstration mathématique
 
-La calculatrice ouvre la **Démo auto** par défaut. La 1.2.6.11 réactive la démo pour les anciens réglages qui l’avaient laissée éteinte. Six lignes s’affichent aussitôt, avec le calcul à gauche et le résultat à droite. Une opération s’ajoute toutes les 60 secondes tant que la calculatrice est au premier plan. Chaque série compte 30 opérations et la série suivante commence automatiquement à l’échéance suivante. Les opérations de la série en cours restent accessibles en faisant défiler la liste.
+La calculatrice ouvre la **Démo pédagogique** par défaut. Au lancement, le curseur carré marque la ligne de saisie vide. La première opération apparaît après 10 secondes au premier plan, puis une nouvelle s’ajoute toutes les 60 secondes. Le calcul est à gauche, le résultat à droite sur la ligne suivante, puis le curseur avance sous le pointillé.
 
-Les huit chapitres proposent quatre séries chacun. Les préférences déjà mémorisées pour le chapitre et l’activation sont conservées. Les angles des exercices de trigonométrie sont exprimés en radians.
+Chaque série compte 30 opérations. La suivante commence automatiquement et les résultats précédents restent accessibles en remontant la liste. Après rechargement, la séance commence sur une ligne vide et les 120 derniers calculs du chapitre restent consultables au-dessus si le navigateur autorise le stockage local.
+
+Les huit chapitres proposent quatre séries chacun. Le chapitre par défaut combine logarithmes, exponentielles, fractions, puissances et racines carrées. Les préférences déjà mémorisées pour le chapitre et l’activation sont conservées. Les angles des exercices de trigonométrie sont exprimés en radians.
 
 ## Mode lecture ChatGPT
 
