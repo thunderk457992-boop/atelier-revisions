@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.1
+// @version      1.2.6.2
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,6 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
+  const atelierVersion = '1.2.6.2';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -378,6 +379,7 @@
       .overlay-panel { z-index: 4; padding: 7px; background: #f7faf2; color: #183027; }
       .overlay-panel p { font-size: 12px; }
       .overlay-panel .toolbar { margin-top: 6px; }
+      #atelier-version { margin: 0 0 5px; font-weight: 600; }
     </style>
 
     <button id="launch" type="button">Révisions</button>
@@ -516,6 +518,7 @@
           </section>
 
           <section id="screen-menu" class="overlay-panel" aria-label="Menu Atelier" hidden>
+            <p id="atelier-version">Atelier Révisions ${atelierVersion}</p>
             <nav id="calculator-tools" class="tabs" aria-label="Outils de calcul">
               <button type="button" data-mode="graph" aria-pressed="false">Graphes</button>
               <button type="button" data-mode="sequence" aria-pressed="false">Suites</button>
@@ -1136,6 +1139,7 @@
       const available = currentChatURL() && frame.contentDocument?.body;
       showMessage('chat-message', available ? '' : 'Ouvrez ChatGPT en plein écran pour continuer.');
       connectChatCamera(available ? frame.contentDocument : null);
+      if (available) enableModeSwipes(frame.contentDocument);
     });
     get('chat').append(frame);
   }
@@ -1176,6 +1180,54 @@
     if (mode === 'chat') loadChat();
     else get(mode).scrollTop = 0;
   }
+
+  const swipeControlSelector = [
+    'a[href]', 'button', 'input', 'textarea', 'select', 'label', 'summary', '[contenteditable]',
+    '[role="button"]', '[role="link"]', '[role="textbox"]', '[role="tab"]',
+    '[role="slider"]', '[role="menu"]', '[role="menuitem"]', '[role="dialog"]', 'pre', 'table',
+  ].join(',');
+
+  function enableModeSwipes(surface) {
+    const passive = {passive: true};
+    const canSwipe = () => !app.hidden && (mode === 'calc' || mode === 'chat') &&
+      get('screen-menu').hidden && calibrationForm.hidden;
+    let start = null;
+
+    surface.addEventListener('touchstart', event => {
+      start = null;
+      if (!canSwipe() || event.touches.length !== 1 || event.target.closest?.(swipeControlSelector)) return;
+      const {identifier, clientX, clientY} = event.touches[0];
+      start = {identifier, x: clientX, y: clientY, mode};
+    }, passive);
+
+    surface.addEventListener('touchmove', event => {
+      if (!start) return;
+      // Suivre les contacts de la cible, y compris lors du passage du cadre à la page.
+      const touch = event.targetTouches[0];
+      if (event.targetTouches.length !== 1 || touch.identifier !== start.identifier) {
+        start = null;
+        return;
+      }
+      const vertical = Math.abs(touch.clientY - start.y);
+      if (vertical > 12 && vertical >= Math.abs(touch.clientX - start.x)) start = null;
+    }, passive);
+
+    surface.addEventListener('touchcancel', () => { start = null; }, passive);
+    surface.addEventListener('touchend', event => {
+      const gesture = start;
+      start = null;
+      const touch = event.changedTouches[0];
+      if (!gesture || !canSwipe() || mode !== gesture.mode || event.targetTouches.length ||
+          touch?.identifier !== gesture.identifier) return;
+      const horizontal = touch.clientX - gesture.x;
+      const vertical = Math.abs(touch.clientY - gesture.y);
+      if (Math.abs(horizontal) < 48 || Math.abs(horizontal) < vertical * 1.5) return;
+      if (mode === 'calc' && horizontal < 0) selectMode('chat');
+      if (mode === 'chat' && horizontal > 0) selectMode('calc');
+    }, passive);
+  }
+
+  enableModeSwipes(screen);
 
   function updateCameraControls() {
     cameraVideo.hidden = !(stream || cameraStarting);

@@ -11,6 +11,8 @@ Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose 
 
 Les boutons **Calculatrice**, **ChatGPT** et **Menu** se trouvent dans le bandeau du cadre. **Menu** regroupe les outils secondaires, dont le calibrage. Les réglages des graphes, des suites et des statistiques s’ouvrent dans leurs vues et défilent à l’intérieur du cadre. Passer d’un mode à l’autre conserve le calcul en cours et la conversation ouverte. Dans le mode Calculatrice, toucher **Clavier** pour afficher les touches scientifiques et **Masquer le clavier** pour retrouver l’écran de calcul seul.
 
+Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la droite pour revenir à la calculatrice. Les champs de saisie, les boutons et l’écran de capture gardent leurs gestes habituels.
+
 ## Mises à jour depuis Safari
 
 Ouvrir **Userscripts → Mises à jour disponibles**, lancer la recherche et installer la version proposée. Le fichier `revision-iphone.meta.js` indique la version disponible et le fichier `revision-iphone.user.js` contient le script complet. L’extension propose une mise à jour quand la version publiée est plus récente que la copie installée.
