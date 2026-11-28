@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.29
+// @version      1.2.6.30
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.29';
+  const atelierVersion = '1.2.6.30';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -1336,7 +1336,12 @@
     return mode === 'calc' && calibrationForm.hidden && target.closest?.('#calc, .mode-switch');
   }
 
+  function isIdleCalculatorInput(target) {
+    return target === expression && isCalculatorTouch(target) && shadow.activeElement !== expression;
+  }
+
   function atelierTouchPolicy(target) {
+    if (isIdleCalculatorInput(target)) return 'locked';
     if (target.closest?.(swipeControlSelector)) return 'control';
     if (target.closest?.('iframe')) return 'control';
     if (target.closest?.('.overlay-panel, .camera-feedback')) return 'scroll';
@@ -1346,6 +1351,8 @@
   const atelierContacts = new Map();
   let lockedMultitouch = false;
   const cancelNativeTouch = {capture: true, passive: false};
+  const editHoldDelay = 450;
+  const editMoveLimit = 12;
 
   function handleAtelierTouch(event) {
     if (app.hidden) return;
@@ -1360,9 +1367,13 @@
         const target = touch.target ?? event.target;
         // Garder le geste de bord de Safari disponible en dehors du cadre.
         const edge = target === app && (touch.clientX - bounds.left <= 20 || bounds.right - touch.clientX <= 20);
+        const editStart = touches.length === 1 && isIdleCalculatorInput(target)
+          ? {x: touch.clientX, y: touch.clientY, time: performance.now()}
+          : null;
         atelierContacts.set(touch.identifier, {
           policy: edge ? 'edge' : atelierTouchPolicy(target),
           calculator: Boolean(isCalculatorTouch(target)),
+          editStart,
         });
       }
     }
@@ -1376,6 +1387,19 @@
       return policy === 'locked' || (type === 'touchend' && policy === 'scroll');
     });
     if (type !== 'touchcancel' && event.cancelable && (lockedMultitouch || lockContact)) event.preventDefault();
+
+    for (const touch of changedTouches) {
+      const contact = atelierContacts.get(touch.identifier);
+      const start = contact?.editStart;
+      if (!start) continue;
+      if (lockedMultitouch || Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > editMoveLimit) {
+        contact.editStart = null;
+      } else if (type === 'touchend' && !touches.length && performance.now() - start.time >= editHoldDelay &&
+          isIdleCalculatorInput(expression)) {
+        // Safari doit recevoir le focus pendant le relâchement pour ouvrir le clavier logiciel.
+        expression.focus({preventScroll: true});
+      }
+    }
 
     if (type === 'touchend' || type === 'touchcancel') {
       for (const touch of changedTouches) atelierContacts.delete(touch.identifier);
