@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.10
+// @version      1.2.6.11
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.10';
+  const atelierVersion = '1.2.6.11';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -55,7 +55,7 @@
         unit: saved.unit === 'DEG' ? 'DEG' : defaults.unit,
         history: Array.isArray(saved.history) ? saved.history.filter(row =>
           row && typeof row.expression === 'string' && Number.isFinite(row.value)).slice(0, 60) : [],
-        mathDemoEnabled: typeof saved.mathDemoEnabled === 'boolean' ? saved.mathDemoEnabled : defaults.mathDemoEnabled,
+        mathDemoEnabled: saved.mathDemoOptedOut !== true,
         mathDemoChapter: mathDemoChapters.has(saved.mathDemoChapter) ? saved.mathDemoChapter : defaults.mathDemoChapter,
       };
     } catch {
@@ -66,7 +66,7 @@
   const settings = loadPreferences();
   function savePreferences() {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(settings));
+      localStorage.setItem(storageKey, JSON.stringify({...settings, mathDemoOptedOut: !settings.mathDemoEnabled}));
     } catch {
       // Le mode Révisions continue avec les réglages en mémoire.
     }
@@ -257,11 +257,7 @@
       .screen-kicker { color: #b7d6ac; font: 600 12px/1.4 ui-monospace, monospace; }
       #display[data-screen="calc"]::after { border-color: #8e9cba; }
       #calc { background: #f1f6ff; color: #142f51; font-family: 'Atelier VT323', monospace; }
-      .calc-status {
-        display: none; align-items: center; gap: 6px;
-        font: 16px/1 'Atelier VT323', monospace; white-space: nowrap;
-      }
-      .calc-status-end { margin-inline-end: auto; }
+      .calc-status { display: none; white-space: nowrap; }
       .calc-expression-label {
         position: absolute; width: 1px; height: 1px; overflow: hidden;
         clip-path: inset(50%); white-space: nowrap;
@@ -328,6 +324,9 @@
       .math-demo-operation { flex: 1; min-width: 0; }
       .math-demo-result { max-width: 58%; text-align: end; }
       #math-demo-settings { margin-top: 8px; font-size: 12px; }
+      #calculator-tools { font-size: 12px; }
+      #calculator-tools summary { padding-block: 3px; cursor: pointer; }
+      #calculator-tools nav { margin-top: 3px; }
       #calculator-tools[hidden] + #math-demo-settings { display: none; }
       .math-demo-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
       #math-demo-settings label { display: block; }
@@ -396,21 +395,22 @@
       }
       .mode-switch button { flex: 0 0 auto; font-weight: 600; }
       #screen-menu-toggle { margin-inline-start: auto; }
-      .calc-auto-label { display: none; }
+      .calc-auto-label, .calc-menu-icon { display: none; }
       #display[data-screen="calc"] .mode-switch {
-        align-items: center; gap: 4px; padding: 2px 6px 2px 7px; background: #385a91; color: #fff;
+        align-items: center; justify-content: space-between; gap: 2px; padding: 2px 6px 2px 7px;
+        background: #385a91; color: #fff; font: 16px/1 'Atelier VT323', monospace;
       }
-      #display[data-screen="calc"] .mode-switch button { min-height: 22px; padding: 1px 5px; }
+      #display[data-screen="calc"] .mode-switch button {
+        min-height: 22px; padding: 0 2px; border: 0; background: transparent; color: inherit; font: inherit;
+      }
       #display[data-screen="calc"] .mode-switch [data-mode="calc"] { display: none; }
-      #display[data-screen="calc"] .mode-switch [data-mode="chat"] {
-        padding-inline: 3px; background: transparent; border-color: #b6c8e1;
-        color: #fff; font: 16px/1 'Atelier VT323', monospace;
-      }
       #display[data-screen="calc"] .calc-auto-label { display: inline; }
       #display[data-screen="calc"] .mode-ai-label { color: #d4f1b8; font-size: 11px; }
-      #display[data-screen="calc"] .calc-status { display: flex; }
+      #display[data-screen="calc"] .calc-status { display: contents; }
       #display[data-screen="calc"] .calc-battery { display: block; }
-      #display[data-screen="calc"] #screen-menu-toggle { margin-inline-start: 0; }
+      #display[data-screen="calc"] #screen-menu-toggle { margin-inline-start: 0; min-width: 24px; }
+      #display[data-screen="calc"] .screen-menu-label { display: none; }
+      #display[data-screen="calc"] .calc-menu-icon { display: inline; font: 19px/1 system-ui, sans-serif; }
       #display:not([data-screen="chat"]) #chat-reading-toggle { display: none; }
       .mode-switch [data-mode="calc"][aria-pressed="true"] {
         background: #385a91; color: #fff; border-color: #385a91;
@@ -456,14 +456,14 @@
               <span title="Précision flottante">FLOTT</span>
             </div>
             <button type="button" data-mode="chat" aria-pressed="false" aria-label="ChatGPT" title="Ouvrir ChatGPT"><span class="calc-auto-label">AUTO</span> <span class="mode-ai-label">IA</span></button>
-            <div class="calc-status calc-status-end">
+            <div class="calc-status">
               <span title="Calcul dans les réels">RÉEL</span>
               <span id="unit-label"></span>
               <span title="Présentation mathématique">MP</span>
             </div>
             <button type="button" id="camera-open" class="primary" hidden>Caméra</button>
             <button type="button" id="chat-reading-toggle" hidden>Lecture</button>
-            <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
+            <button type="button" id="screen-menu-toggle" aria-label="Menu" aria-controls="screen-menu" aria-expanded="false"><span class="screen-menu-label">Menu</span><span class="calc-menu-icon" aria-hidden="true">⋯</span></button>
             <span class="calc-battery" aria-hidden="true"></span>
           </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
@@ -599,12 +599,15 @@
 
           <section id="screen-menu" class="overlay-panel" aria-label="Menu Atelier" hidden>
             <p id="atelier-version">Atelier Révisions ${atelierVersion}</p>
-            <nav id="calculator-tools" class="tabs" aria-label="Outils de calcul">
-              <button type="button" data-mode="graph" aria-pressed="false">Graphes</button>
-              <button type="button" data-mode="sequence" aria-pressed="false">Suites</button>
-              <button type="button" data-mode="stats" aria-pressed="false">Stats</button>
-              <button type="button" data-mode="history" aria-pressed="false">Historique</button>
-            </nav>
+            <details id="calculator-tools">
+              <summary>Outils de calcul</summary>
+              <nav class="tabs" aria-label="Outils de calcul">
+                <button type="button" data-mode="graph" aria-pressed="false">Graphes</button>
+                <button type="button" data-mode="sequence" aria-pressed="false">Suites</button>
+                <button type="button" data-mode="stats" aria-pressed="false">Stats</button>
+                <button type="button" data-mode="history" aria-pressed="false">Historique</button>
+              </nav>
+            </details>
             <div id="math-demo-settings">
               <div class="math-demo-settings-row">
                 <label><input id="math-demo-enabled" type="checkbox"> Démo automatique</label>
@@ -945,11 +948,13 @@
     mathDemoPlayback.disabled = !settings.mathDemoEnabled;
     mathDemoPlayback.textContent = demoPaused ? 'Reprendre' : 'Pause';
     get('math-demo-title').textContent = demoPaused ? 'Démo en pause' : 'Démo auto';
+    if (settings.mathDemoEnabled && !app.hidden && !calculatorView.hidden && demoRow === 0) {
+      appendDemoOperations(mathDemoOpeningSize);
+    }
     if (!mathDemoCanRun()) {
       suspendMathDemo();
       return;
     }
-    if (demoRow === 0) appendDemoOperations(mathDemoOpeningSize);
     if (demoTimer !== null) return;
 
     demoStepStarted = performance.now();
