@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.14
+// @version      1.2.6.15
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.14';
+  const atelierVersion = '1.2.6.15';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -249,14 +249,14 @@
         position: absolute; top: 0; left: 0; width: 320px; height: 240px; transform-origin: top left;
         --screen-bar: 32px;
       }
-      #display[data-screen="calc"] #screen { --screen-bar: 26px; }
+      #display[data-screen="calc"] #screen { --screen-bar: 24px; }
       #screen button { min-height: 27px; padding: 2px 7px; font-size: 12px; border-radius: 5px; }
       .view, .overlay-panel {
         position: absolute; inset: var(--screen-bar) 0 0; overflow: auto; overscroll-behavior: contain;
       }
       #display[data-screen="calc"]::after { border-color: #8e9cba; }
-      #calc { background: #f1f6ff; color: #142f51; font-family: 'Atelier VT323', monospace; }
-      .calc-status { display: none; white-space: nowrap; }
+      #calc { background: #f4f6fc; color: #142f51; font-family: 'Atelier VT323', monospace; }
+      .calc-status, .calc-swipe-hint { display: none; white-space: nowrap; }
       .calc-expression-label {
         position: absolute; width: 1px; height: 1px; overflow: hidden;
         clip-path: inset(50%); white-space: nowrap;
@@ -270,16 +270,11 @@
         content: ""; position: absolute; bottom: 100%; left: 1px; right: 1px;
         height: 4px; background: #ffad42; border-radius: 1px 1px 0 0;
       }
-      .calc-workspace { display: flex; align-items: center; flex-wrap: wrap; padding: 0 4px; }
-      #screen .calc-workspace button {
-        flex: none; min-height: 26px; padding: 0 6px; border: 0; background: transparent;
-        color: #314d73; font: 15px/1 'Atelier VT323', monospace;
-        text-decoration: underline; text-underline-offset: 2px;
-      }
+      .calc-workspace { display: flex; align-items: center; flex-wrap: wrap; }
       .calc-entry { position: relative; flex: 1 1 0; min-width: 0;
-        --text-inset: 6px; font-size: 24px; line-height: 1.12; }
+        --text-inset: 6px; font-size: 20px; line-height: 1; }
       #expression {
-        display: block; width: 100%; min-height: 28px; padding: 0 var(--text-inset);
+        display: block; width: 100%; min-height: 21px; padding: 0 var(--text-inset);
         padding-right: calc(var(--text-inset) + ${caretSize}px);
         border: 0; border-radius: 0;
         -webkit-appearance: none; appearance: none;
@@ -303,7 +298,7 @@
       #calc-caret-measure { position: absolute; visibility: hidden; white-space: pre; }
       #answer {
         display: block; max-width: 48%; margin: 0 6px;
-        font: 23px/1.1 'Atelier VT323', monospace; text-align: right; overflow-wrap: anywhere;
+        font: 20px/1.1 'Atelier VT323', monospace; text-align: right; overflow-wrap: anywhere;
       }
       #answer:empty { display: none; }
       #calc-note { flex: 0 0 100%; margin: 0 0 3px; padding-inline: 6px;
@@ -317,7 +312,7 @@
       }
       .math-demo-heading {
         display: flex; justify-content: space-between; gap: 5px; color: #314d73;
-        font-weight: 400; font-size: 14px; padding-block: 2px;
+        font-weight: 400; font-size: 14px; padding-block: 1px;
       }
       #math-demo-title { flex: none; }
       #math-demo-caption { text-align: end; }
@@ -377,12 +372,15 @@
       .mode-switch button { flex: 0 0 auto; font-weight: 600; }
       #screen-menu-toggle { margin-inline-start: auto; }
       #display[data-screen="calc"] .mode-switch {
-        align-items: center; justify-content: space-between; gap: 2px; padding: 2px 6px 2px 7px;
-        background: #385a91; color: #fff; font: 16px/1 'Atelier VT323', monospace;
+        align-items: center; gap: 6px; padding: 2px 5px;
+        background: #46537e; color: #f7f8ff; font: 16px/1 'Atelier VT323', monospace;
       }
       #display[data-screen="calc"] .mode-switch [data-mode],
       #display[data-screen="calc"] #screen-menu-toggle { display: none; }
-      #display[data-screen="calc"] .calc-status { display: contents; }
+      #display[data-screen="calc"] .calc-status { display: flex; gap: 8px; }
+      #display[data-screen="calc"] .calc-swipe-hint {
+        display: inline; margin-inline-start: auto; font-size: 13px; color: #e0e9ff;
+      }
       #display[data-screen="calc"] .calc-battery { display: block; }
       #display:not([data-screen="chat"]) #chat-reading-toggle { display: none; }
       .mode-switch [data-mode="calc"][aria-pressed="true"] {
@@ -429,6 +427,7 @@
             <button type="button" id="camera-open" class="primary" hidden>Caméra</button>
             <button type="button" id="chat-reading-toggle" hidden>Lecture</button>
             <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
+            <span class="calc-swipe-hint">← ChatGPT</span>
             <span class="calc-battery" aria-hidden="true"></span>
           </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
@@ -442,7 +441,6 @@
                 </div>
               </div>
               <output id="answer" for="expression" aria-live="polite"></output>
-              <button type="button" data-mode="chat" aria-pressed="false">ChatGPT</button>
               <p class="screen-note" id="calc-note"></p>
             </div>
             <section id="math-demo" aria-labelledby="math-demo-title" hidden>
@@ -1841,10 +1839,12 @@
     if (button) selectMode(button.dataset.mode);
   });
 
-  get('calc-auto-status').addEventListener('touchend', event => {
-    // Safari peut rediriger le clic tactile vers le champ voisin.
-    if (event.cancelable) event.preventDefault();
-  }, {passive: false});
+  for (const indicator of shadow.querySelectorAll('#calc-auto-status, .calc-swipe-hint')) {
+    indicator.addEventListener('touchend', event => {
+      // Safari peut rediriger le clic tactile vers le champ voisin.
+      if (event.cancelable) event.preventDefault();
+    }, {passive: false});
+  }
 
   function setScreenMenu(open) {
     const menu = get('screen-menu');
