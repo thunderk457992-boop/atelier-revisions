@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.13
+// @version      1.2.6.14
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.13';
+  const atelierVersion = '1.2.6.14';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -29,6 +29,7 @@
   const storageKey = 'atelier-revisions-iphone.v1';
   const activeAttribute = 'data-atelier-revisions-active';
   const shortcut = '#revision';
+  const calibrationShortcut = '#revision-calibrage';
   const authenticationPage = () => /^\/(?:auth|login|logout|signup|sign-in|sign-up)(?:\/|$)/u.test(location.pathname);
   const viewport = window.visualViewport;
   const within = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
@@ -326,12 +327,6 @@
       #math-demo-operations li + li { border-top: 1px dotted #8195b6; }
       .math-demo-operation { flex: 1; min-width: 0; }
       .math-demo-result { max-width: 58%; text-align: end; }
-      #math-demo-settings { margin-top: 8px; font-size: 12px; }
-      #display:not([data-screen="calc"]) #math-demo-settings { display: none; }
-      .math-demo-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-      #math-demo-settings label { display: block; }
-      #math-demo-enabled { margin: 0 4px 0 0; vertical-align: middle; }
-      #math-demo-chapter { max-width: 100%; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
       #chat { overflow: hidden; }
       #chat[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
@@ -399,17 +394,9 @@
       }
       .toolbar { margin-top: 5px; }
       form.panel, .panel { margin: 0; }
-      .keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
-      #calc-keypad { padding: 3px 4px; }
-      #screen .keys button { padding: 0; min-width: 0; min-height: 23px; font: 600 13px/1 ui-monospace, monospace; }
-      .keys .number { background: #fff; }
-      .keys .number:active, .keys .secondary:active { background: #d4e2cd; }
-      .keys .secondary { background: #dae6d4; }
-      .keys .equals { grid-column: span 2; background: #eac38c; border-color: #c6a070; color: #302416; }
-      #function-keys { margin-top: 7px; }
       .field-row label { flex: 1 1 95px; min-width: 0; }
       form.panel label { display: block; margin-bottom: 5px; font-size: 13px; }
-      .field, select {
+      .field {
         display: block; width: 100%; min-height: 29px; margin-top: 2px; padding: 3px 5px;
         font-size: 16px; background: #fff; color: #183027;
       }
@@ -419,8 +406,9 @@
       .overlay-panel p { font-size: 12px; }
       .overlay-panel .toolbar { margin-top: 6px; }
       #atelier-version { margin: 0 0 5px; font-weight: 600; }
-      #calc-settings-close { display: none; position: absolute; top: 4px; right: 7px; }
-      #display[data-screen="calc"] #calc-settings-close { display: block; }
+      #screen[data-calibration-only] > :not(#calibration-panel) { visibility: hidden; }
+      #calibration-panel[data-standalone] { inset: 0; }
+      #calibration-title { margin: 0 0 6px; font-size: 16px; }
     </style>
 
     <button id="launch" type="button">Révisions</button>
@@ -455,18 +443,7 @@
               </div>
               <output id="answer" for="expression" aria-live="polite"></output>
               <button type="button" data-mode="chat" aria-pressed="false">ChatGPT</button>
-              <button id="calc-settings-toggle" type="button" aria-controls="screen-menu" aria-expanded="false">Réglages</button>
               <p class="screen-note" id="calc-note"></p>
-            </div>
-            <div id="calc-panel" class="panel">
-              <div id="calc-keypad" aria-label="Clavier scientifique" role="group" hidden>
-                <div class="keys" id="keys" aria-label="Touches de calcul"></div>
-                <div class="toolbar">
-                  <button type="button" id="functions-toggle" aria-expanded="false" aria-controls="function-keys">Fonctions</button>
-                  <button type="button" id="angle">DEG</button>
-                </div>
-                <div class="keys" id="function-keys" aria-label="Fonctions scientifiques" hidden></div>
-              </div>
             </div>
             <section id="math-demo" aria-labelledby="math-demo-title" hidden>
               <div class="math-demo-heading">
@@ -513,15 +490,6 @@
 
           <section id="screen-menu" class="overlay-panel" aria-label="Menu Atelier" hidden>
             <p id="atelier-version">Atelier Révisions ${atelierVersion}</p>
-            <button id="calc-settings-close" type="button">Fermer</button>
-            <div id="math-demo-settings">
-              <div class="math-demo-settings-row">
-                <label><input id="math-demo-enabled" type="checkbox"> Démo automatique</label>
-                <button id="math-demo-playback" type="button">Pause</button>
-              </div>
-              <label for="math-demo-chapter">Chapitre de maths</label>
-              <select id="math-demo-chapter" class="field"></select>
-            </div>
             <div id="chat-actions" class="toolbar" hidden>
               <button id="chat-full" type="button">Ouvrir en plein écran</button>
               <button id="chat-photo-save" type="button" hidden>Enregistrer la photo</button>
@@ -532,12 +500,12 @@
               <p id="camera-diagnostic" hidden></p>
             </div>
             <div class="toolbar">
-              <button id="keypad-toggle" type="button" aria-controls="calc-keypad" aria-expanded="false">Clavier scientifique</button>
               <button id="calibration-toggle" type="button" aria-controls="calibration-panel" aria-expanded="false">Calibrer</button>
               <button id="exit" type="button">Quitter Révisions</button>
             </div>
           </section>
           <form id="calibration-panel" class="panel overlay-panel" aria-label="Calibrage de l’écran" hidden>
+            <h2 id="calibration-title" hidden>Calibrage de l’écran</h2>
             <p>Au zoom normal, mesurez les bords du cadre à la règle. Indiquez les mesures en millimètres pour obtenir 57 × 43 mm.</p>
             <div class="field-row">
               <label>Largeur mesurée (mm)<input class="field" name="width" inputmode="decimal" required placeholder="57"></label>
@@ -572,7 +540,6 @@
   const chatBase = new URL('/', location.origin).href;
   let mode = 'calc';
   let ans = settings.history[0]?.value ?? 0;
-  let justEvaluated = false;
   let chatFrame = null;
   let disconnectChatCamera = null;
   let dismissChatCamera = null;
@@ -650,12 +617,6 @@
     if (layoutPending || app.hidden) return;
     layoutPending = true;
     requestAnimationFrame(resize);
-  }
-
-  function updateUnit() {
-    get('angle').textContent = settings.unit;
-    get('angle').setAttribute('aria-label', `Angle en ${settings.unit === 'DEG' ? 'degrés' : 'radians'}. Changer d’unité`);
-    get('unit-label').textContent = settings.unit;
   }
 
   const mathDemoSeriesLength = 30;
@@ -783,13 +744,9 @@
   const mathDemoPanel = get('math-demo');
   const mathDemoResults = get('math-demo-results');
   const mathDemoOperations = get('math-demo-operations');
-  const mathDemoPlayback = get('math-demo-playback');
-  const mathDemoEnabled = get('math-demo-enabled');
-  const mathDemoChapter = get('math-demo-chapter');
   const calculatorView = get('calc');
   let demoSeries = 0;
   let demoRow = 0;
-  let demoPaused = false;
   let demoTimer = null;
   let demoStepStarted = 0;
   let demoRemaining = mathDemoDelay;
@@ -799,16 +756,6 @@
     window.clearTimeout(demoTimer);
     demoTimer = null;
     demoRemaining = Math.max(0, demoRemaining - (performance.now() - demoStepStarted));
-  }
-
-  function resetMathDemo() {
-    suspendMathDemo();
-    demoSeries = 0;
-    demoRow = 0;
-    demoPaused = false;
-    demoRemaining = mathDemoDelay;
-    mathDemoOperations.replaceChildren();
-    mathDemoResults.scrollTop = 0;
   }
 
   function appendDemoOperations(count = 1) {
@@ -841,15 +788,12 @@
   }
 
   function mathDemoCanRun() {
-    return settings.mathDemoEnabled && !demoPaused && !app.hidden && !calculatorView.hidden && !document.hidden;
+    return settings.mathDemoEnabled && !app.hidden && !calculatorView.hidden && !document.hidden;
   }
 
   function syncMathDemo() {
     mathDemoPanel.hidden = !settings.mathDemoEnabled;
     calculatorView.toggleAttribute('data-math-demo', settings.mathDemoEnabled);
-    mathDemoPlayback.disabled = !settings.mathDemoEnabled;
-    mathDemoPlayback.textContent = demoPaused ? 'Reprendre' : 'Pause';
-    get('math-demo-title').textContent = demoPaused ? 'Démo en pause' : 'Démo auto';
     if (settings.mathDemoEnabled && !app.hidden && !calculatorView.hidden && demoRow === 0) {
       appendDemoOperations(mathDemoOpeningSize);
     }
@@ -870,32 +814,6 @@
     }, demoRemaining);
   }
 
-  mathDemoEnabled.checked = settings.mathDemoEnabled;
-  for (const [value, {label}] of mathDemoChapters) {
-    const option = document.createElement('option');
-    option.value = value;
-    option.textContent = label;
-    mathDemoChapter.append(option);
-  }
-  mathDemoChapter.value = settings.mathDemoChapter;
-  mathDemoEnabled.addEventListener('change', () => {
-    settings.mathDemoEnabled = mathDemoEnabled.checked;
-    resetMathDemo();
-    savePreferences();
-    syncMathDemo();
-  });
-  mathDemoChapter.addEventListener('change', () => {
-    if (!mathDemoChapters.has(mathDemoChapter.value) || mathDemoChapter.value === settings.mathDemoChapter) return;
-    settings.mathDemoChapter = mathDemoChapter.value;
-    resetMathDemo();
-    savePreferences();
-    syncMathDemo();
-  });
-  mathDemoPlayback.addEventListener('click', () => {
-    demoPaused = !demoPaused;
-    syncMathDemo();
-  });
-
   const mathDemoVisibility = new MutationObserver(syncMathDemo);
   for (const view of [app, calculatorView]) mathDemoVisibility.observe(view, {attributes: true, attributeFilter: ['hidden']});
   document.addEventListener('visibilitychange', syncMathDemo);
@@ -909,7 +827,6 @@
     try {
       const value = finite(compile(source, ['ans'])({ans}));
       ans = value;
-      justEvaluated = true;
       get('answer').textContent = format(value);
       showMessage('calc-note', '');
       settings.history.unshift({expression: source, value});
@@ -918,92 +835,10 @@
     } catch (error) {
       get('answer').textContent = 'Erreur';
       showMessage('calc-note', error.message);
-      justEvaluated = false;
     }
   }
 
-  const keypad = [
-    ['(', '('], [')', ')'], ['π', 'π'], ['⌫', 'delete', 'Effacer un caractère'], ['AC', 'clear', 'Tout effacer'],
-    ['7', '7'], ['8', '8'], ['9', '9'], ['÷', '÷'], ['√', 'sqrt('],
-    ['4', '4'], ['5', '5'], ['6', '6'], ['×', '×'], ['xʸ', '^'],
-    ['1', '1'], ['2', '2'], ['3', '3'], ['−', '−'], ['Ans', 'Ans'],
-    ['0', '0'], [',', ','], ['+', '+'], ['=', 'equals', 'Calculer'],
-  ];
-  const functionKeys = [
-    ['sin', 'sin('], ['cos', 'cos('], ['tan', 'tan('], ['log', 'log('], ['ln', 'ln('],
-    ['asin', 'asin('], ['acos', 'acos('], ['atan', 'atan('], ['exp', 'exp('], ['Abs', 'abs('],
-    ['e', 'e'], ['x!', '!'],
-  ];
-
-  function useKey(key) {
-    if (key === 'equals') {
-      calculate();
-      return;
-    }
-    if (key === 'clear') {
-      expression.value = '';
-      get('answer').textContent = '';
-      showMessage('calc-note', '');
-      justEvaluated = false;
-      return;
-    }
-    if (justEvaluated && key !== 'delete') {
-      expression.value = /^[+−×÷^!]/u.test(key) ? 'Ans' : '';
-      expression.setSelectionRange(expression.value.length, expression.value.length);
-    }
-    justEvaluated = false;
-    const start = expression.selectionStart;
-    const end = expression.selectionEnd;
-    if (key === 'delete') {
-      expression.setRangeText('', start === end ? Math.max(0, start - 1) : start, end, 'end');
-    } else if (expression.value.length - (end - start) + key.length <= expression.maxLength) {
-      expression.setRangeText(key, start, end, 'end');
-    }
-  }
-
-  for (const [container, keys] of [[get('keys'), keypad], [get('function-keys'), functionKeys]]) {
-    for (const [label, key, accessibleLabel] of keys) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = label;
-      button.dataset.key = key;
-      button.className = key === 'equals' ? 'equals' : (/^\d$/u.test(key) ? 'number' : 'secondary');
-      if (accessibleLabel) button.setAttribute('aria-label', accessibleLabel);
-      container.append(button);
-    }
-  }
-
-  function setCalcKeypad(open) {
-    get('calc-keypad').hidden = !open;
-    const toggle = get('keypad-toggle');
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.textContent = open ? 'Masquer le clavier' : 'Clavier scientifique';
-    if (!open) get('calc').scrollTop = 0;
-  }
-
-  get('keypad-toggle').addEventListener('click', () => {
-    setCalcKeypad(get('calc-keypad').hidden);
-    setScreenMenu(false);
-    get('calc-settings-toggle').focus({preventScroll: true});
-  });
-
-  get('calc-panel').addEventListener('click', event => {
-    const button = event.target.closest('button[data-key]');
-    if (button) {
-      useKey(button.dataset.key);
-      queueCaret();
-    }
-  });
-  get('functions-toggle').addEventListener('click', event => {
-    const keys = get('function-keys');
-    keys.hidden = !keys.hidden;
-    event.currentTarget.setAttribute('aria-expanded', String(!keys.hidden));
-    if (!keys.hidden) keys.scrollIntoView({block: 'nearest'});
-  });
-  expression.addEventListener('input', () => {
-    justEvaluated = false;
-    queueCaret();
-  });
+  expression.addEventListener('input', queueCaret);
   for (const event of ['click', 'focus', 'blur', 'select', 'keyup', 'scroll', 'selectionchange']) {
     expression.addEventListener(event, queueCaret);
   }
@@ -1023,11 +858,6 @@
       event.preventDefault();
       calculate();
     }
-  });
-  get('angle').addEventListener('click', () => {
-    settings.unit = settings.unit === 'DEG' ? 'RAD' : 'DEG';
-    updateUnit();
-    savePreferences();
   });
 
   function currentChatURL() {
@@ -2019,44 +1849,42 @@
   function setScreenMenu(open) {
     const menu = get('screen-menu');
     menu.hidden = !open;
-    get('screen-menu-toggle').setAttribute('aria-expanded', String(open && mode !== 'calc'));
-    get('calc-settings-toggle').setAttribute('aria-expanded', String(open && mode === 'calc'));
-    if (open) {
-      get('keypad-toggle').hidden = mode !== 'calc';
-      menu.scrollTop = 0;
-    }
+    get('screen-menu-toggle').setAttribute('aria-expanded', String(open));
+    if (open) menu.scrollTop = 0;
   }
 
-  for (const id of ['screen-menu-toggle', 'calc-settings-toggle']) {
-    get(id).addEventListener('click', () => {
-      const open = get('screen-menu').hidden;
-      if (!calibrationForm.hidden) closeCalibration();
-      setScreenMenu(open);
-      if (open && mode === 'calc') get('calc-settings-close').focus({preventScroll: true});
-    });
-  }
-  get('calc-settings-close').addEventListener('click', () => {
-    setScreenMenu(false);
-    get('calc-settings-toggle').focus({preventScroll: true});
+  get('screen-menu-toggle').addEventListener('click', () => {
+    const open = get('screen-menu').hidden;
+    if (!calibrationForm.hidden) closeCalibration();
+    setScreenMenu(open);
   });
   get('calibration-close').addEventListener('click', closeCalibration);
 
   function closeCalibration() {
+    const standalone = calibrationForm.hasAttribute('data-standalone');
     calibrationForm.hidden = true;
+    calibrationForm.removeAttribute('data-standalone');
+    screen.removeAttribute('data-calibration-only');
     calibrationForm.reset();
     calibrationSample = null;
+    if (standalone && mode === 'calc') calculatorView.hidden = false;
+    if (standalone && location.hash === calibrationShortcut) {
+      const url = new URL(location.href);
+      url.hash = shortcut;
+      window.history.replaceState(window.history.state, '', url.href);
+    }
     get('calibration-toggle').setAttribute('aria-expanded', 'false');
     showMessage('calibration-error', '');
   }
 
-  get('calibration-toggle').addEventListener('click', () => {
-    if (!calibrationForm.hidden) {
-      closeCalibration();
-      return;
-    }
+  function openCalibration(standalone = false) {
     setScreenMenu(false);
     const {width, height} = display.getBoundingClientRect();
     calibrationSample = {width, height};
+    calibrationForm.toggleAttribute('data-standalone', standalone);
+    screen.toggleAttribute('data-calibration-only', standalone);
+    get('calibration-title').hidden = !standalone;
+    if (standalone && mode === 'calc') calculatorView.hidden = true;
     calibrationForm.hidden = false;
     get('calibration-toggle').setAttribute('aria-expanded', 'true');
     if (Math.abs((viewport?.scale ?? 1) - 1) > 0.02) {
@@ -2064,6 +1892,11 @@
       showMessage('calibration-error', 'Revenez au zoom normal, puis rouvrez le calibrage.');
     }
     calibrationForm.scrollTop = 0;
+  }
+
+  get('calibration-toggle').addEventListener('click', () => {
+    if (calibrationForm.hidden) openCalibration();
+    else closeCalibration();
   });
 
   calibrationForm.addEventListener('submit', event => {
@@ -2096,7 +1929,6 @@
     if (!app.hidden || authenticationPage()) return;
     get('launch').hidden = true;
     app.hidden = false;
-    setCalcKeypad(false);
     document.documentElement.setAttribute(activeAttribute, '');
     routeWatcher = window.setInterval(() => {
       // Le site peut naviguer vers la connexion sans recharger le document.
@@ -2143,6 +1975,12 @@
       return;
     }
     get('launch').hidden = !app.hidden;
+    if (location.hash === calibrationShortcut) {
+      openApp();
+      if (!calibrationForm.hasAttribute('data-standalone')) openCalibration(true);
+      return;
+    }
+    if (calibrationForm.hasAttribute('data-standalone')) closeCalibration();
     if (location.hash === shortcut) openApp();
   }
 
@@ -2150,7 +1988,7 @@
   window.addEventListener('popstate', syncLaunch);
   window.addEventListener('pageshow', syncLaunch);
   window.navigation?.addEventListener('navigatesuccess', syncLaunch);
-  updateUnit();
+  get('unit-label').textContent = settings.unit;
   document.body.append(host);
   // Charge la police intégrée avant de mesurer le curseur sur la grille.
   document.fonts.load('25px "Atelier VT323"').then(queueCaret, queueCaret);
