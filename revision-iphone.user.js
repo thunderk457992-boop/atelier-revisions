@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.4
+// @version      1.2.6.5
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.4';
+  const atelierVersion = '1.2.6.5';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -323,8 +323,10 @@
         box-shadow: 0 3px 10px #12332840;
       }
       #chat-camera-menu button:first-child { flex: 1; }
-      #chat-photo-status { position: absolute; z-index: 1; inset: 4px 4px auto; margin: 0;
+      #chat-photo-status, #chat-reading-status { position: absolute; z-index: 1; margin: 0;
         padding: 3px 6px; background: #16352d; color: #fff; border-radius: 4px; font-size: 11px; pointer-events: none; }
+      #chat-photo-status { inset: 4px 4px auto; }
+      #chat-reading-status { inset: auto 4px 4px; }
       #camera { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; overflow: hidden;
         background: #101721; color: #f3f7ff; }
       #camera-preview { position: relative; min-height: 0; overflow: hidden; }
@@ -353,7 +355,7 @@
         background: #ecefe5;
       }
       .mode-switch button { flex: 1 1 auto; min-width: 0; font-weight: 600; }
-      #display:not([data-screen="chat"]) #chat-write { display: none; }
+      #display:not([data-screen="chat"]) #chat-reading-toggle { display: none; }
       .mode-switch [data-mode="calc"][aria-pressed="true"] {
         background: #385a91; color: #fff; border-color: #385a91;
       }
@@ -395,7 +397,7 @@
             <button type="button" data-mode="calc" aria-pressed="true">Calculatrice</button>
             <button type="button" data-mode="chat" aria-pressed="false">ChatGPT</button>
             <button type="button" id="camera-open" class="primary" hidden>Caméra</button>
-            <button type="button" id="chat-write" hidden>Écrire</button>
+            <button type="button" id="chat-reading-toggle" hidden>Lecture</button>
             <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
           </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
@@ -494,6 +496,7 @@
           <section id="chat" class="view" aria-label="Écran ChatGPT" aria-hidden="true" inert>
             <p id="chat-message" role="status" hidden></p>
             <p id="chat-photo-status" role="status" hidden></p>
+            <p id="chat-reading-status" role="status" hidden></p>
             <div id="chat-camera-menu" role="group" aria-label="Caméra web Atelier" hidden>
               <button id="chat-menu-camera" type="button" class="primary">Caméra web · Atelier</button>
               <button id="chat-menu-close" type="button">Fermer</button>
@@ -1488,7 +1491,7 @@
 
   const chatSendSelector = [
     'button[type="submit"]', 'button[data-composer-submit]', 'button[data-testid="send-button"]',
-    'button[data-mobile-composer-send]',
+    'button[data-mobile-composer-send]', 'button#composer-submit-button', 'button[aria-label="Envoyer" i]',
     'button[aria-label="Send message" i]', 'button[aria-label="Envoyer un message" i]',
     'button[aria-label="Envoyer le message" i]',
   ].join(',');
@@ -1499,42 +1502,84 @@
     'button[aria-label^="Remove attachment" i]', 'button[aria-label^="Supprimer la pièce jointe" i]',
   ].join(',');
   const chatTurnSelector = '[data-conversation-transcript] [data-message-role], ' +
-    '[data-message-author-role][data-message-id], [data-turn][data-turn-id], [data-turn][data-testid^="conversation-turn-"]';
+    '[data-message-author-role="user"], [data-message-author-role="assistant"], [data-turn="user"], [data-turn="assistant"]';
+  const chatTranscriptSelector = `${chatTurnSelector}, [data-conversation-transcript], [role="log"]`;
+  const chatStopSelector = 'button[data-testid="stop-button"], button[aria-label^="Stop generating" i], ' +
+    'button[aria-label^="Arrêter la génération" i]';
   const normalizeChatText = value => value.replace(/[\u200B\uFEFF]/gu, '').replace(/\s+/gu, ' ').trim();
 
   function connectChatReading(doc) {
     disconnectChatReading?.();
     if (!doc?.documentElement) return;
 
-    const write = get('chat-write');
+    const toggle = get('chat-reading-toggle');
     const events = new AbortController();
     const listener = {capture: true, signal: events.signal};
+    const sentFiles = new WeakMap();
     let pending = null;
     let reading = null;
-    let readingCheck = 0;
+    let checkTimer = 0;
+    let statusTimer = 0;
+    toggle.hidden = false;
 
     const rootOf = editor => editor?.closest('form') ?? editor?.closest(attachmentComposerContainer);
     const draftText = editor => normalizeChatText(editor.value ?? editor.textContent);
-    const hasFiles = root => [...(root.elements ?? root.querySelectorAll('input[type="file"]'))].some(input => input.files?.length) ||
-      [...root.querySelectorAll(chatDraftAttachmentSelector)].some(node => !node.closest('[hidden], [data-state="closed"]'));
-    const hasDraft = (root, editor) => Boolean(draftText(editor)) || hasFiles(root) ||
+    const fileInputs = root => [...(root.elements ?? root.querySelectorAll('input[type="file"]'))].filter(input => input.files?.length);
+    const hasFileSelection = (root, submitted) => fileInputs(root).some(input => [...input.files].some(file =>
+      !sentFiles.get(input)?.includes(file) && !submitted?.get(input)?.includes(file)));
+    const hasAttachmentPreview = root => [...root.querySelectorAll(chatDraftAttachmentSelector)].some(node => {
+      if (node.closest('[hidden], [data-state="closed"]')) return false;
+      if (reading?.root !== root) return node.getClientRects().length;
+      // En lecture, le formulaire est masqué. Vérifier les éléments qu’il afficherait à la réouverture.
+      for (let element = node; element !== root; element = element.parentElement) {
+        const style = doc.defaultView.getComputedStyle(element);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+      }
+      return true;
+    });
+    const hasDraft = (root, editor, submitted) => Boolean(draftText(editor)) || hasAttachmentPreview(root) ||
+      hasFileSelection(root, submitted) ||
       Boolean(attachmentCheck || (photo && !photoAttached));
     const turns = () => [...doc.querySelectorAll(chatTurnSelector)];
     const role = node => node.dataset.messageRole ?? node.dataset.messageAuthorRole ?? node.dataset.turn;
     const turnId = node => node.dataset.messageId ?? node.dataset.turnId ?? node.dataset.testid ?? (node.id || node);
     const sameThread = (previous, current) => previous === current || (previous === '/' && /^\/u?c\/[^/]+\/?$/u.test(current));
 
+    function feedback(message) {
+      window.clearTimeout(statusTimer);
+      showMessage('chat-reading-status', message);
+      if (message) statusTimer = window.setTimeout(() => showMessage('chat-reading-status', ''), 4000);
+    }
+
+    function watch() {
+      if (!checkTimer) checkTimer = window.setInterval(inspect, 350);
+    }
+
     function reveal(focus = false) {
       pending = null;
+      window.clearInterval(checkTimer);
+      checkTimer = 0;
+      feedback('');
       if (!reading) return;
       const {root, editor, displayValue, displayPriority} = reading;
       reading = null;
-      window.clearInterval(readingCheck);
       if (root.style.getPropertyValue('display') === 'none' && root.style.getPropertyPriority('display') === 'important') {
         root.style.setProperty('display', displayValue, displayPriority);
       }
-      write.hidden = true;
+      toggle.textContent = 'Lecture';
       if (focus) (editor.isConnected ? editor : findAttachmentComposer(doc))?.focus({preventScroll: true});
+    }
+
+    function hide(root, editor, path) {
+      reading = {root, editor, path, displayValue: root.style.getPropertyValue('display'),
+        displayPriority: root.style.getPropertyPriority('display')};
+      pending = null;
+      feedback('');
+      toggle.textContent = 'Écrire';
+      root.style.setProperty('display', 'none', 'important');
+      // Une restauration du brouillon peut modifier textarea.value sans mutation du document.
+      watch();
+      if (photoAttached) showMessage('chat-photo-status', '');
     }
 
     function recordSend(event) {
@@ -1550,8 +1595,19 @@
           event.type === 'submit' && event.target !== editor.closest('form')) return;
 
       const text = draftText(editor);
-      if ((!text && !hasFiles(root)) || (pending?.editor === editor && pending.text === text && Date.now() < pending.expires)) return;
-      pending = {editor, text, path: doc.location.pathname, oldTurns: new Set(turns().map(turnId)), expires: Date.now() + 60_000};
+      if (!text && !hasAttachmentPreview(root) && !hasFileSelection(root)) return;
+      if (pending?.editor === editor && pending.text === text && Date.now() < pending.expires) return;
+
+      const submitted = new Map();
+      for (const input of fileInputs(root)) {
+        const files = [...input.files].filter(file => !sentFiles.get(input)?.includes(file) &&
+          ((photoAttached && lastAttachmentTransfer?.doc === doc && lastAttachmentTransfer.file === file) ||
+            visiblePhotoPreviews(editor, file.name).length));
+        if (files.length) submitted.set(input, files);
+      }
+      pending = {editor, text, submitted, path: doc.location.pathname,
+        oldTurns: new Set(turns().map(turnId)), expires: Date.now() + 2 * 60_000};
+      watch();
     }
 
     function inspect() {
@@ -1564,46 +1620,60 @@
       if (reading) {
         const {root, editor} = reading;
         if (!sameThread(reading.path, path) || !root.isConnected || !root.contains(editor) ||
-            root.style.getPropertyValue('display') !== 'none' || hasDraft(root, editor)) reveal();
+            root.style.getPropertyValue('display') !== 'none' || root.querySelector(chatTranscriptSelector) ||
+            hasDraft(root, editor)) reveal();
         else reading.path = path;
         return;
       }
       if (Date.now() >= pending.expires || !sameThread(pending.path, path)) {
-        pending = null;
+        reveal();
         return;
       }
 
       const editor = findAttachmentComposer(doc);
       const root = rootOf(editor);
-      if (!root || hasDraft(root, editor)) return;
+      if (!root || root.querySelector(chatTranscriptSelector) || hasDraft(root, editor, pending.submitted)) return;
       const retry = root.querySelector('[data-composer-submission-retry]');
       if (retry?.getClientRects().length) return;
-      const newTurns = turns().filter(turn => !root.contains(turn) && !pending.oldTurns.has(turnId(turn)));
-      const user = newTurns.findIndex(turn => role(turn) === 'user' && (pending.text
-        ? normalizeChatText(turn.querySelector('[data-user-message-copy]')?.textContent ?? turn.textContent).includes(pending.text.slice(0, 100))
-        : turn.querySelector('img, [data-attachment-id], [data-file-name], [data-filename]')));
-      // Une tentative, même si le champ s’efface, ne suffit pas à confirmer l’envoi.
-      const replied = user >= 0 && newTurns.slice(user + 1).some(turn => role(turn) === 'assistant' &&
-        normalizeChatText(turn.innerText ?? '') && !turn.querySelector('[role="alert"]') &&
+      const newTurns = turns().filter(turn => !pending.oldTurns.has(turnId(turn)));
+      const user = newTurns.findIndex(turn => role(turn) === 'user' && (!pending.text ||
+        normalizeChatText(turn.querySelector('[data-user-message-copy]')?.textContent ?? turn.textContent).includes(pending.text.slice(0, 100))));
+      if (user < 0) return;
+      const generating = [...doc.querySelectorAll(chatStopSelector)].some(button => button.getClientRects().length);
+      const replied = newTurns.slice(user + 1).some(turn => role(turn) === 'assistant' &&
+        (normalizeChatText(turn.innerText ?? '') || turn.querySelector('img')) && !turn.querySelector('[role="alert"]') &&
         !turn.closest('[role="alert"], [data-state="error"], [data-message-status="error"]'));
-      if (!replied) return;
+      if (!generating && !replied) return;
 
-      reading = {root, editor, path, displayValue: root.style.getPropertyValue('display'),
-        displayPriority: root.style.getPropertyPriority('display')};
-      pending = null;
-      write.hidden = false;
-      root.style.setProperty('display', 'none', 'important');
-      // Une restauration du brouillon peut modifier textarea.value sans mutation du document.
-      readingCheck = window.setInterval(inspect, 350);
-      if (photoAttached) showMessage('chat-photo-status', '');
+      // Le sélecteur peut conserver sa valeur après le départ de la pièce jointe du brouillon.
+      for (const [input, files] of pending.submitted) sentFiles.set(input, files);
+      hide(root, editor, path);
     }
 
     function onDraftChange(event) {
-      if (event.type === 'drop' && event.dataTransfer?.files.length || event.target.matches?.('input[type="file"]') ||
-          event.isTrusted && event.target.closest?.(attachmentEditorSelector)) reveal();
+      const input = event.target.matches?.('input[type="file"]');
+      if (input) sentFiles.delete(event.target);
+      const editor = event.target.closest?.(attachmentEditorSelector);
+      if (input || (event.type === 'drop' && event.dataTransfer?.files.length) ||
+          (event.isTrusted && editor && draftText(editor))) reveal();
       else inspect();
     }
 
+    toggle.addEventListener('click', () => {
+      if (reading) {
+        reveal(true);
+        return;
+      }
+      const editor = findAttachmentComposer(doc);
+      const root = rootOf(editor);
+      if (!root || root.querySelector(chatTranscriptSelector)) {
+        feedback('La zone de saisie ChatGPT est introuvable.');
+      } else if (hasDraft(root, editor)) {
+        feedback('Envoie ou efface le brouillon avant de passer en lecture.');
+      } else {
+        hide(root, editor, doc.location.pathname);
+      }
+    }, {signal: events.signal});
     for (const type of ['click', 'keydown', 'submit']) doc.addEventListener(type, recordSend, listener);
     for (const type of ['input', 'change', 'drop']) doc.addEventListener(type, onDraftChange, listener);
     doc.defaultView.addEventListener('popstate', event => {
@@ -1621,12 +1691,11 @@
       observer.disconnect();
       events.abort();
       reveal();
+      toggle.hidden = true;
       revealChatComposer = null;
       disconnectChatReading = null;
     };
   }
-
-  get('chat-write').addEventListener('click', () => revealChatComposer?.(true));
 
   function attachmentDocumentURL(doc) {
     try {

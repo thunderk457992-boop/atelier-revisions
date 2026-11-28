@@ -15,7 +15,7 @@ Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la d
 
 ## Mode lecture ChatGPT
 
-Après un envoi, Atelier masque la zone de saisie quand le message et le début de la réponse sont visibles et que le brouillon est vide. **Écrire** réaffiche la zone de saisie. Ouvrir **Caméra** réactive aussi la saisie pour pouvoir joindre une nouvelle photo.
+Après un envoi, Atelier masque la zone de saisie quand le message apparaît, que ChatGPT répond et que le brouillon est vide. Dans le bandeau, **Lecture** libère aussi la place manuellement et **Écrire** réaffiche la saisie. Un brouillon avec du texte ou des pièces jointes reste accessible. Ouvrir **Caméra** réactive la saisie pour pouvoir joindre une nouvelle photo.
 
 ## Mises à jour depuis Safari
 
