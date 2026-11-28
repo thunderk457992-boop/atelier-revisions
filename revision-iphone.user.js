@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.38
+// @version      1.2.6.39
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.38';
+  const atelierVersion = '1.2.6.39';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -1365,7 +1365,7 @@
       if (mode === 'calc' && horizontal < 0) selectMode('chat');
       if (mode === 'chat' && horizontal > 0) {
         selectMode('calc');
-        restartCalculatorStandbyTimer();
+        armCalculatorStandby();
       }
     }, passive);
   }
@@ -1374,13 +1374,20 @@
 
   const calcStandbyDelay = 10_000;
   const calcDoubleTapDelay = 450;
-  let calcStandbyTimer = null;
+  let calcStandbyCountdown = null;
   let firstWakeTap = null;
   let wakeTouch = null;
 
+  function cancelCalculatorStandbyCountdown() {
+    const countdown = calcStandbyCountdown;
+    calcStandbyCountdown = null;
+    if (!countdown) return;
+    if (countdown.frame !== null) cancelAnimationFrame(countdown.frame);
+    window.clearTimeout(countdown.timer);
+  }
+
   function clearCalculatorStandby() {
-    window.clearTimeout(calcStandbyTimer);
-    calcStandbyTimer = null;
+    cancelCalculatorStandbyCountdown();
     calcWake.hidden = true;
     display.removeAttribute('data-calc-standby');
     firstWakeTap = null;
@@ -1391,20 +1398,44 @@
     return !app.hidden && !calculatorView.hidden && calibrationForm.hidden && !document.hidden;
   }
 
+  function armCalculatorStandby() {
+    cancelCalculatorStandbyCountdown();
+    const countdown = {frame: null, timer: null};
+    calcStandbyCountdown = countdown;
+    // Donner au navigateur une image pour afficher la calculatrice après le swipe.
+    countdown.frame = requestAnimationFrame(() => {
+      if (calcStandbyCountdown !== countdown) return;
+      countdown.frame = requestAnimationFrame(() => {
+        if (calcStandbyCountdown === countdown) restartCalculatorStandbyTimer();
+      });
+    });
+  }
+
   function restartCalculatorStandbyTimer() {
+    cancelCalculatorStandbyCountdown();
     if (!calcWake.hidden || !calculatorIsVisible()) return;
-    window.clearTimeout(calcStandbyTimer);
-    calcStandbyTimer = window.setTimeout(() => {
-      calcStandbyTimer = null;
+    const countdown = {frame: null, timer: null};
+    const deadline = performance.now() + calcStandbyDelay;
+    calcStandbyCountdown = countdown;
+
+    function expire() {
+      if (calcStandbyCountdown !== countdown) return;
+      const remaining = deadline - performance.now();
+      if (remaining > 0) {
+        countdown.timer = window.setTimeout(expire, Math.ceil(remaining));
+        return;
+      }
+      cancelCalculatorStandbyCountdown();
       if (!calculatorIsVisible()) return;
       expression.blur();
       display.setAttribute('data-calc-standby', '');
       calcWake.hidden = false;
-    }, calcStandbyDelay);
+    }
+    countdown.timer = window.setTimeout(expire, calcStandbyDelay);
   }
 
   function recordCalculatorActivity(event) {
-    if (calcStandbyTimer === null || !event.isTrusted) return;
+    if (calcStandbyCountdown?.timer == null || !event.isTrusted) return;
     if (event.target !== calcEdit) {
       if (!calculatorView.contains(event.target)) return;
       const y = event.changedTouches?.[0]?.clientY ?? event.clientY;
