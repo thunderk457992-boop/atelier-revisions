@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.8
+// @version      1.2.6.9
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,12 +20,12 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.8';
+  const atelierVersion = '1.2.6.9';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
   const target = { width: 57, height: 43 };
-  const defaults = { width: 342, height: 258, unit: 'DEG', history: [], mathDemoEnabled: false, mathDemoChapter: 'logarithmes' };
+  const defaults = { width: 342, height: 258, unit: 'DEG', history: [], mathDemoEnabled: true, mathDemoChapter: 'logarithmes' };
   const storageKey = 'atelier-revisions-iphone.v1';
   const activeAttribute = 'data-atelier-revisions-active';
   const shortcut = '#revision';
@@ -55,7 +55,7 @@
         unit: saved.unit === 'RAD' ? 'RAD' : 'DEG',
         history: Array.isArray(saved.history) ? saved.history.filter(row =>
           row && typeof row.expression === 'string' && Number.isFinite(row.value)).slice(0, 60) : [],
-        mathDemoEnabled: saved.mathDemoEnabled === true,
+        mathDemoEnabled: typeof saved.mathDemoEnabled === 'boolean' ? saved.mathDemoEnabled : defaults.mathDemoEnabled,
         mathDemoChapter: mathDemoChapters.has(saved.mathDemoChapter) ? saved.mathDemoChapter : defaults.mathDemoChapter,
       };
     } catch {
@@ -262,9 +262,12 @@
         min-height: 26px; padding: 1px 6px 1px 8px; background: #385a91; color: #fff;
         font-size: 16px; line-height: 1; text-transform: uppercase;
       }
-      #unit-label { margin-inline-start: auto; }
+      .calc-expression-label {
+        position: absolute; width: 1px; height: 1px; overflow: hidden;
+        clip-path: inset(50%); white-space: nowrap;
+      }
       .calc-battery {
-        position: relative; flex: none; width: 11px; height: 15px; padding: 1px;
+        position: relative; flex: none; margin-inline-start: auto; width: 11px; height: 15px; padding: 1px;
         border: 2px solid #ffad42; border-radius: 2px;
         background: #77d94d content-box;
       }
@@ -306,18 +309,27 @@
       #calc-note { flex: 0 0 100%; margin: 0 0 3px; padding-inline: 6px;
         color: #314d73; font: 17px/1.12 'Atelier VT323', monospace; }
       #calc-note:empty { display: none; }
+      #calc[data-math-demo] { display: flex; flex-direction: column; }
+      #calc[data-math-demo] > :not(#math-demo) { flex-shrink: 0; }
       #math-demo {
-        margin: 3px 4px 4px; padding: 3px 5px; border: 1px solid #b5c5df;
-        border-radius: 6px; background: #e6eefc; font: 12px/1.25 system-ui, sans-serif;
+        display: flex; flex-direction: column; flex: 1 0 96px; min-height: 0; padding: 0 7px 2px;
+        font: 16px/1 'Atelier VT323', monospace;
       }
-      .math-demo-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-      #math-demo-caption { margin: 0; color: #314d73; font-size: 10px; }
-      #math-demo-results { max-height: 114px; margin-top: 2px; overflow: auto; overscroll-behavior: contain; }
+      .math-demo-heading {
+        display: flex; justify-content: space-between; gap: 5px; color: #314d73;
+        font-weight: 400; font-size: 14px; padding-block: 2px;
+      }
+      #math-demo-title { flex: none; }
+      #math-demo-caption { text-align: end; }
+      #math-demo-results { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
       #math-demo-operations { list-style: none; margin: 0; padding: 0; }
-      #math-demo-operations li { padding: 1px 0; overflow-wrap: anywhere; }
-      #math-demo-operations li + li { border-top: 1px solid #c6d3eb; }
+      #math-demo-operations li { display: flex; align-items: baseline; gap: 7px; padding: 1px 0; overflow-wrap: anywhere; }
+      #math-demo-operations li + li { border-top: 1px dotted #8195b6; }
+      .math-demo-operation { flex: 1; min-width: 0; }
+      .math-demo-result { max-width: 58%; text-align: end; }
       #math-demo-settings { margin-top: 8px; font-size: 12px; }
       #calculator-tools[hidden] + #math-demo-settings { display: none; }
+      .math-demo-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
       #math-demo-settings label { display: block; }
       #math-demo-enabled { margin: 0 4px 0 0; vertical-align: middle; }
       #math-demo-chapter { max-width: 100%; }
@@ -383,6 +395,7 @@
         background: #ecefe5;
       }
       .mode-switch button { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+      #display[data-screen="calc"] #screen-menu-toggle { flex: 0 0 auto; padding-inline: 10px; }
       #display:not([data-screen="chat"]) #chat-reading-toggle { display: none; }
       .mode-switch [data-mode="calc"][aria-pressed="true"] {
         background: #385a91; color: #fff; border-color: #385a91;
@@ -430,7 +443,10 @@
           </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
             <div class="calc-status">
-              <label for="expression">Calcul scientifique</label>
+              <label for="expression" class="calc-expression-label">Calcul scientifique</label>
+              <span title="Notation normale">NORMAL</span>
+              <span title="Précision flottante">FLOTT</span>
+              <span title="Calcul dans les réels">RÉEL</span>
               <span id="unit-label"></span>
               <span class="calc-battery" aria-hidden="true"></span>
             </div>
@@ -456,15 +472,12 @@
               </div>
             </div>
             <section id="math-demo" aria-labelledby="math-demo-title" hidden>
-              <div class="math-demo-toolbar">
-                <div>
-                  <strong id="math-demo-title">Démo automatique</strong>
-                  <p id="math-demo-caption"></p>
-                </div>
-                <button id="math-demo-playback" type="button">Pause</button>
+              <div class="math-demo-heading">
+                <span id="math-demo-title">Démo auto</span>
+                <span id="math-demo-caption"></span>
               </div>
               <div id="math-demo-results" role="region" aria-label="Opérations et résultats" tabindex="0">
-                <ol id="math-demo-operations" aria-live="polite" aria-relevant="additions"></ol>
+                <ol id="math-demo-operations" role="list" aria-live="polite" aria-relevant="additions"></ol>
               </div>
             </section>
           </section>
@@ -575,7 +588,10 @@
               <button type="button" data-mode="history" aria-pressed="false">Historique</button>
             </nav>
             <div id="math-demo-settings">
-              <label><input id="math-demo-enabled" type="checkbox"> Démo automatique</label>
+              <div class="math-demo-settings-row">
+                <label><input id="math-demo-enabled" type="checkbox"> Démo automatique</label>
+                <button id="math-demo-playback" type="button">Pause</button>
+              </div>
               <label for="math-demo-chapter">Chapitre de maths</label>
               <select id="math-demo-chapter" class="field"></select>
             </div>
@@ -870,7 +886,6 @@
     demoRemaining = mathDemoDelay;
     mathDemoOperations.replaceChildren();
     mathDemoResults.scrollTop = 0;
-    mathDemoPlayback.textContent = 'Pause';
   }
 
   function appendDemoOperations(count = 1) {
@@ -885,7 +900,16 @@
     const operations = document.createDocumentFragment();
     for (let index = 0; index < count; index++) {
       const item = document.createElement('li');
-      item.textContent = operation(demoSeries, demoRow++).replace(/-/gu, '−');
+      const line = operation(demoSeries, demoRow++).replace(/-/gu, '−');
+      const separator = line.indexOf(' ⇒ ');
+      const split = separator === -1 ? line.lastIndexOf(' = ') : separator;
+      const expressionCell = document.createElement('span');
+      expressionCell.className = 'math-demo-operation';
+      expressionCell.textContent = line.slice(0, split);
+      const resultCell = document.createElement('span');
+      resultCell.className = 'math-demo-result';
+      resultCell.textContent = line.slice(split + 1);
+      item.append(expressionCell, ' ', resultCell);
       operations.append(item);
     }
     mathDemoOperations.append(operations);
@@ -899,6 +923,10 @@
 
   function syncMathDemo() {
     mathDemoPanel.hidden = !settings.mathDemoEnabled;
+    calculatorView.toggleAttribute('data-math-demo', settings.mathDemoEnabled);
+    mathDemoPlayback.disabled = !settings.mathDemoEnabled;
+    mathDemoPlayback.textContent = demoPaused ? 'Reprendre' : 'Pause';
+    get('math-demo-title').textContent = demoPaused ? 'Démo en pause' : 'Démo auto';
     if (!mathDemoCanRun()) {
       suspendMathDemo();
       return;
@@ -940,7 +968,6 @@
   });
   mathDemoPlayback.addEventListener('click', () => {
     demoPaused = !demoPaused;
-    mathDemoPlayback.textContent = demoPaused ? 'Reprendre' : 'Pause';
     syncMathDemo();
   });
 

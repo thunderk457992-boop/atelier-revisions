@@ -15,9 +15,9 @@ Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la d
 
 ## Démonstration mathématique
 
-Dans la calculatrice, ouvrir **Menu**, choisir **Chapitre de maths** et cocher **Démo automatique**. Six calculs et leurs résultats s’affichent dès l’activation ou le changement de chapitre. Une opération s’ajoute toutes les 60 secondes tant que la calculatrice est au premier plan. Chaque série compte 30 opérations et la série suivante commence automatiquement à l’échéance suivante. Les opérations de la série en cours restent accessibles en faisant défiler la liste.
+La calculatrice ouvre la **Démo auto** par défaut. Six lignes s’affichent aussitôt, avec le calcul à gauche et le résultat à droite. Une opération s’ajoute toutes les 60 secondes tant que la calculatrice est au premier plan. Chaque série compte 30 opérations et la série suivante commence automatiquement à l’échéance suivante. Les opérations de la série en cours restent accessibles en faisant défiler la liste.
 
-**Pause** suspend le décompte. **Reprendre** le poursuit au même point. La case **Démo automatique** et le chapitre choisi sont mémorisés sur l’appareil. Les huit chapitres proposent quatre séries chacun. Les angles des exercices de trigonométrie sont exprimés en radians.
+Dans **Menu**, choisir le **Chapitre de maths**, toucher **Pause** ou **Reprendre**, ou décocher **Démo automatique**. Le choix du chapitre et l’activation sont mémorisés sur l’appareil. Les huit chapitres proposent quatre séries chacun. Les angles des exercices de trigonométrie sont exprimés en radians.
 
 ## Mode lecture ChatGPT
 
