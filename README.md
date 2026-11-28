@@ -13,6 +13,12 @@ Les boutons **Calculatrice**, **ChatGPT** et **Menu** se trouvent dans le bandea
 
 Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la droite pour revenir à la calculatrice. Les champs de saisie, les boutons et l’écran de capture gardent leurs gestes habituels.
 
+## Exercices automatiques
+
+À l’ouverture de la calculatrice, l’énoncé apparaît dans **Exercice automatique**. Une étape s’ajoute toutes les 60 secondes tant que la calculatrice est au premier plan et que la démonstration est active. Faire défiler la correction pour relire les étapes. **Pause** arrête le décompte et **Reprendre** continue au même point. Après la dernière étape, **Exercice suivant** ouvre un autre énoncé du chapitre.
+
+Dans **Menu → Chapitre de maths**, choisir le chapitre étudié parmi les huit proposés. Le premier chapitre est **Suites**. La case **Exercice automatique** permet de désactiver la démonstration. Le chapitre et l’activation sont mémorisés sur l’appareil.
+
 ## Mode lecture ChatGPT
 
 Après un envoi, Atelier masque la zone de saisie quand le message apparaît, que ChatGPT répond et que le brouillon est vide. Dans le bandeau, **Lecture** libère aussi la place manuellement et **Écrire** réaffiche la saisie. Un brouillon avec du texte ou des pièces jointes reste accessible. Ouvrir **Caméra** réactive la saisie pour pouvoir joindre une nouvelle photo.

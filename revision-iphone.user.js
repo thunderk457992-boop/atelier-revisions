@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.5
+// @version      1.2.6.6
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,12 +20,12 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.5';
+  const atelierVersion = '1.2.6.6';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
   const target = { width: 57, height: 43 };
-  const defaults = { width: 342, height: 258, unit: 'DEG', history: [] };
+  const defaults = { width: 342, height: 258, unit: 'DEG', history: [], autoExercise: true, exerciseChapter: 'suites' };
   const storageKey = 'atelier-revisions-iphone.v1';
   const activeAttribute = 'data-atelier-revisions-active';
   const shortcut = '#revision';
@@ -34,6 +34,153 @@
   const within = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
   const format = value => String(Number(value.toPrecision(11)));
   const fail = message => { throw new Error(message); };
+
+  const exerciseChapters = new Map([
+    ['suites', { label: 'Suites', exercises: [
+      {
+        prompt: 'u₀ = 2 et uₙ₊₁ = 0,5uₙ + 3. Montrer que la suite converge et trouver sa limite.',
+        steps: [
+          'Le point fixe vérifie x = 0,5x + 3, donc x = 6. Posons vₙ = uₙ − 6.',
+          'v₀ = −4 et vₙ₊₁ = 0,5vₙ. Donc vₙ = −4 × (0,5)ⁿ.',
+          'Ainsi uₙ = 6 − 4 × (0,5)ⁿ. Comme 0 < 0,5 < 1, (0,5)ⁿ tend vers 0. La limite est 6.',
+        ],
+      },
+      {
+        prompt: 'u₀ = 0 et uₙ₊₁ = 2uₙ + 1. Prouver par récurrence que uₙ = 2ⁿ − 1 pour tout n ≥ 0.',
+        steps: [
+          'Initialisation. Pour n = 0, 2⁰ − 1 = 0 = u₀.',
+          'Hérédité. Si uₙ = 2ⁿ − 1, alors uₙ₊₁ = 2(2ⁿ − 1) + 1 = 2ⁿ⁺¹ − 1.',
+          'La propriété est vraie au rang 0 et héréditaire. Elle est donc vraie pour tout n ≥ 0.',
+        ],
+      },
+    ] }],
+    ['limites', { label: 'Limites et continuité', exercises: [
+      {
+        prompt: 'Calculer la limite en +∞ de f(x) = (3x² − x + 1)/(x² + 4).',
+        steps: [
+          'Pour x > 0, divisons le numérateur et le dénominateur par x².',
+          'On obtient (3 − 1/x + 1/x²)/(1 + 4/x²). Les termes en 1/x et 1/x² tendent vers 0.',
+          'Le dénominateur tend vers 1, qui est non nul. La limite du quotient est 3.',
+        ],
+      },
+      {
+        prompt: 'Montrer que f(x) = x³ + x − 1 s’annule une seule fois dans [0 ; 1].',
+        steps: [
+          'f est un polynôme, donc continue. On a f(0) = −1 et f(1) = 1.',
+          'Le théorème des valeurs intermédiaires donne une solution dans ]0 ; 1[.',
+          'f′(x) = 3x² + 1 > 0. La fonction est strictement croissante, donc la solution est unique.',
+        ],
+      },
+    ] }],
+    ['derivees', { label: 'Dérivation et convexité', exercises: [
+      {
+        prompt: 'Étudier les variations de f(x) = x³ − 3x sur ℝ.',
+        steps: [
+          'f′(x) = 3x² − 3 = 3(x − 1)(x + 1). Elle s’annule en −1 et 1.',
+          'f′ est positive pour x < −1 ou x > 1, et négative pour −1 < x < 1.',
+          'f croît jusqu’à −1, décroît jusqu’à 1, puis croît. Ses extrema locaux valent f(−1) = 2 et f(1) = −2.',
+        ],
+      },
+      {
+        prompt: 'Étudier la convexité de f(x) = x³ − 6x². Trouver le point d’inflexion.',
+        steps: [
+          'f′(x) = 3x² − 12x, puis f″(x) = 6x − 12 = 6(x − 2).',
+          'Le signe de f″ est négatif pour x < 2 et positif pour x > 2. f est d’abord concave, puis convexe.',
+          'La convexité change en x = 2. Comme f(2) = 8 − 24 = −16, le point d’inflexion est (2 ; −16).',
+        ],
+      },
+    ] }],
+    ['exp-ln', { label: 'Exponentielle et logarithme', exercises: [
+      {
+        prompt: 'Résoudre ln(x − 1) + ln(x + 1) = ln(8).',
+        steps: [
+          'Les deux arguments des logarithmes doivent être strictement positifs. Le domaine est x > 1.',
+          'La somme vaut ln((x − 1)(x + 1)). Le logarithme est injectif, donc x² − 1 = 8.',
+          'x² = 9 donne x = −3 ou x = 3. Seul x = 3 appartient au domaine.',
+        ],
+      },
+      {
+        prompt: 'Résoudre e^(2x) − 5e^x + 6 = 0 sur ℝ.',
+        steps: [
+          'Posons t = e^x > 0. Comme e^(2x) = t², l’équation devient t² − 5t + 6 = 0.',
+          'On factorise en (t − 2)(t − 3) = 0. Les deux racines, 2 et 3, sont positives.',
+          'On revient à x en prenant le logarithme. Les solutions sont ln(2) et ln(3).',
+        ],
+      },
+    ] }],
+    ['integrales', { label: 'Primitives et intégrales', exercises: [
+      {
+        prompt: 'Calculer l’intégrale de 0 à 1 de 3x² − 2x + 1.',
+        steps: [
+          'Une primitive de 3x² est x³ et une primitive de −2x est −x².',
+          'En ajoutant une primitive de 1, on obtient F(x) = x³ − x² + x.',
+          'L’intégrale vaut F(1) − F(0) = (1 − 1 + 1) − 0 = 1.',
+        ],
+      },
+      {
+        prompt: 'Calculer par intégration par parties l’intégrale de 0 à 1 de x e^x.',
+        steps: [
+          'Prenons u(x) = x et v′(x) = e^x. Alors u′(x) = 1 et v(x) = e^x.',
+          'L’intégrale vaut [x e^x] de 0 à 1, moins l’intégrale de 0 à 1 de e^x.',
+          'Le premier terme vaut e et le second vaut e − 1. Le résultat est e − (e − 1) = 1.',
+        ],
+      },
+    ] }],
+    ['probabilites', { label: 'Probabilités', exercises: [
+      {
+        prompt: 'Cinq essais indépendants ont chacun une probabilité de succès de 0,2. Calculer la probabilité de deux succès.',
+        steps: [
+          'Le nombre X de succès suit une loi binomiale de paramètres 5 et 0,2.',
+          'Il y a 5 × 4 ÷ 2 = 10 façons de placer les deux succès. Chaque scénario vaut (0,2)² × (0,8)³.',
+          'P(X = 2) = 10 × 0,04 × 0,512 = 0,2048, soit 20,48 %.',
+        ],
+      },
+      {
+        prompt: 'A produit 40 % des pièces et B le reste. Leurs taux de défaut sont 5 % et 10 %. Parmi les pièces défectueuses, quelle part vient de A ?',
+        steps: [
+          'Notons D le défaut. P(A ∩ D) = 0,4 × 0,05 = 0,02. Pour B, on obtient 0,6 × 0,10 = 0,06.',
+          'Les productions A et B forment une partition. P(D) = 0,02 + 0,06 = 0,08.',
+          'P(A | D) = P(A ∩ D)/P(D) = 0,02/0,08 = 0,25. Une pièce défectueuse sur quatre vient de A.',
+        ],
+      },
+    ] }],
+    ['espace', { label: 'Géométrie dans l’espace', exercises: [
+      {
+        prompt: 'Trouver le plan passant par A(1 ; 0 ; −2) de vecteur normal (2 ; −1 ; 3). B(0 ; 1 ; −1) y appartient-il ?',
+        steps: [
+          'Le vecteur normal donne une équation de la forme 2x − y + 3z + d = 0.',
+          'En A, 2 − 6 + d = 0, donc d = 4. Le plan est 2x − y + 3z + 4 = 0.',
+          'En B, le membre de gauche vaut 0 − 1 − 3 + 4 = 0. B appartient donc au plan.',
+        ],
+      },
+      {
+        prompt: 'Trouver l’intersection du plan x + y + z = 4 et de la droite (1 + t ; 2 − t ; t), avec t réel.',
+        steps: [
+          'Remplaçons x, y et z par les coordonnées de la droite dans l’équation du plan.',
+          '(1 + t) + (2 − t) + t = 4 donne 3 + t = 4, donc t = 1 est l’unique solution.',
+          'Pour t = 1, on obtient le point (2 ; 1 ; 1), dont les coordonnées ont pour somme 4.',
+        ],
+      },
+    ] }],
+    ['trigonometrie', { label: 'Trigonométrie', exercises: [
+      {
+        prompt: 'Résoudre 2 cos(x) = 1 pour x dans [0 ; 2π[. Les angles sont en radians.',
+        steps: [
+          'L’équation équivaut à cos(x) = 1/2. Sur le cercle, cos(π/3) = 1/2.',
+          'Le cosinus est pair. Les angles solutions sont π/3 et −π/3, à des multiples de 2π près.',
+          'Dans [0 ; 2π[, on retient π/3 et 2π − π/3 = 5π/3.',
+        ],
+      },
+      {
+        prompt: 'Déterminer la tangente à f(x) = sin(2x) au point d’abscisse π/4. Les angles sont en radians.',
+        steps: [
+          'Par dérivation d’une fonction composée, f′(x) = 2 cos(2x).',
+          'En x = π/4, la pente vaut 2 cos(π/2) = 0 et l’ordonnée vaut sin(π/2) = 1.',
+          'La tangente est horizontale et passe par (π/4 ; 1). Son équation est y = 1.',
+        ],
+      },
+    ] }],
+  ]);
 
   function loadPreferences() {
     try {
@@ -44,6 +191,8 @@
         unit: saved.unit === 'RAD' ? 'RAD' : 'DEG',
         history: Array.isArray(saved.history) ? saved.history.filter(row =>
           row && typeof row.expression === 'string' && Number.isFinite(row.value)).slice(0, 60) : [],
+        autoExercise: saved.autoExercise !== false,
+        exerciseChapter: exerciseChapters.has(saved.exerciseChapter) ? saved.exerciseChapter : defaults.exerciseChapter,
       };
     } catch {
       return { ...defaults, history: [] };
@@ -293,6 +442,22 @@
       #calc-note { flex: 0 0 100%; margin: 0 0 3px; padding-inline: 6px;
         color: #314d73; font: 17px/1.12 'Atelier VT323', monospace; }
       #calc-note:empty { display: none; }
+      #calc-exercise {
+        margin: 4px 6px 6px; padding: 5px 7px;
+        border: 1px solid #b5c5df; border-radius: 6px; background: #e6eefc;
+        font: 13px/1.3 system-ui, sans-serif;
+      }
+      .exercise-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+      #exercise-chapter-label { margin: 2px 0 4px; color: #314d73; font-size: 12px; }
+      #exercise-content { max-height: 96px; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+      #exercise-prompt { margin: 0; font-weight: 600; }
+      #exercise-steps { margin: 4px 0 0; padding-inline-start: 20px; }
+      #exercise-steps li + li { margin-top: 4px; }
+      #exercise-settings { margin-top: 8px; font-size: 12px; }
+      #calculator-tools[hidden] + #exercise-settings { display: none; }
+      #exercise-settings label { display: block; }
+      #auto-exercise-enabled { margin: 0 4px 0 0; vertical-align: middle; }
+      #exercise-chapter { max-width: 100%; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
       #graph-output { position: relative; }
       canvas { display: block; width: 240px; height: 180px; margin-inline: auto; }
@@ -427,6 +592,17 @@
                 <div class="keys" id="function-keys" aria-label="Fonctions scientifiques" hidden></div>
               </div>
             </div>
+            <section id="calc-exercise" aria-labelledby="exercise-title" hidden>
+              <div class="exercise-toolbar">
+                <strong id="exercise-title">Exercice automatique</strong>
+                <button id="exercise-playback" type="button">Pause</button>
+              </div>
+              <p id="exercise-chapter-label"></p>
+              <div id="exercise-content" role="region" aria-label="Énoncé et étapes de résolution" tabindex="0">
+                <p id="exercise-prompt"></p>
+                <ol id="exercise-steps" aria-live="polite" aria-relevant="additions"></ol>
+              </div>
+            </section>
           </section>
           <section id="graph" class="view" aria-label="Écran graphique" hidden>
             <details class="tool-settings">
@@ -534,6 +710,11 @@
               <button type="button" data-mode="stats" aria-pressed="false">Stats</button>
               <button type="button" data-mode="history" aria-pressed="false">Historique</button>
             </nav>
+            <div id="exercise-settings">
+              <label><input id="auto-exercise-enabled" type="checkbox"> Exercice automatique</label>
+              <label for="exercise-chapter">Chapitre de maths</label>
+              <select id="exercise-chapter" class="field"></select>
+            </div>
             <div id="chat-actions" class="toolbar" hidden>
               <button id="chat-full" type="button">Ouvrir en plein écran</button>
               <button id="chat-photo-save" type="button" hidden>Enregistrer la photo</button>
@@ -673,6 +854,102 @@
     get('angle').setAttribute('aria-label', `Angle en ${settings.unit === 'DEG' ? 'degrés' : 'radians'}. Changer d’unité`);
     get('unit-label').textContent = settings.unit;
   }
+
+  const exerciseStepDelay = 60_000;
+  const exercisePanel = get('calc-exercise');
+  const exerciseContent = get('exercise-content');
+  const exerciseSteps = get('exercise-steps');
+  const exercisePlayback = get('exercise-playback');
+  const exerciseEnabled = get('auto-exercise-enabled');
+  const exerciseChapter = get('exercise-chapter');
+  const calculatorView = get('calc');
+  let exercise = null;
+  let exerciseTimer = null;
+  let exerciseStepStarted = 0;
+
+  function suspendExercise() {
+    if (exerciseTimer === null) return;
+    window.clearTimeout(exerciseTimer);
+    exerciseTimer = null;
+    exercise.remaining = Math.max(0, exercise.remaining - (performance.now() - exerciseStepStarted));
+  }
+
+  function startExercise(index) {
+    const {label, exercises} = exerciseChapters.get(settings.exerciseChapter);
+    const nextIndex = index % exercises.length;
+    const {prompt, steps} = exercises[nextIndex];
+    exercise = {index: nextIndex, steps, shown: 0, paused: false, remaining: exerciseStepDelay};
+    get('exercise-chapter-label').textContent = label;
+    get('exercise-prompt').textContent = prompt;
+    exerciseSteps.replaceChildren();
+    exerciseContent.scrollTop = 0;
+    exercisePlayback.textContent = 'Pause';
+  }
+
+  function exerciseCanRun() {
+    return settings.autoExercise && !app.hidden && !calculatorView.hidden && !document.hidden;
+  }
+
+  function syncExercise() {
+    exercisePanel.hidden = !settings.autoExercise;
+    if (!exerciseCanRun() || exercise?.paused) {
+      suspendExercise();
+      return;
+    }
+    if (!exercise) startExercise(0);
+    if (exerciseTimer !== null || exercise.shown === exercise.steps.length) return;
+
+    exerciseStepStarted = performance.now();
+    exerciseTimer = window.setTimeout(() => {
+      exerciseTimer = null;
+      exercise.remaining = 0;
+      if (!exerciseCanRun()) return;
+      const following = exerciseContent.scrollHeight - exerciseContent.scrollTop - exerciseContent.clientHeight <= 4;
+      const item = document.createElement('li');
+      item.textContent = exercise.steps[exercise.shown++];
+      exerciseSteps.append(item);
+      if (following) exerciseContent.scrollTop = exerciseContent.scrollHeight;
+      if (exercise.shown === exercise.steps.length) exercisePlayback.textContent = 'Exercice suivant';
+      exercise.remaining = exerciseStepDelay;
+      syncExercise();
+    }, exercise.remaining);
+  }
+
+  exerciseEnabled.checked = settings.autoExercise;
+  for (const [value, chapter] of exerciseChapters) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = chapter.label;
+    exerciseChapter.append(option);
+  }
+  exerciseChapter.value = settings.exerciseChapter;
+  exerciseEnabled.addEventListener('change', () => {
+    settings.autoExercise = exerciseEnabled.checked;
+    savePreferences();
+    syncExercise();
+  });
+  exerciseChapter.addEventListener('change', () => {
+    if (!exerciseChapters.has(exerciseChapter.value) || exerciseChapter.value === settings.exerciseChapter) return;
+    suspendExercise();
+    settings.exerciseChapter = exerciseChapter.value;
+    savePreferences();
+    exercise = null;
+    syncExercise();
+  });
+  exercisePlayback.addEventListener('click', () => {
+    if (exercise.shown === exercise.steps.length) startExercise(exercise.index + 1);
+    else {
+      exercise.paused = !exercise.paused;
+      exercisePlayback.textContent = exercise.paused ? 'Reprendre' : 'Pause';
+    }
+    syncExercise();
+  });
+
+  const exerciseVisibility = new MutationObserver(syncExercise);
+  for (const view of [app, calculatorView]) exerciseVisibility.observe(view, {attributes: true, attributeFilter: ['hidden']});
+  document.addEventListener('visibilitychange', syncExercise);
+  window.addEventListener('pagehide', suspendExercise);
+  window.addEventListener('pageshow', syncExercise);
 
   function calculate() {
     const source = expression.value.trim();
