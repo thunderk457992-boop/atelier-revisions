@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.21
+// @version      1.2.6.22
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.21';
+  const atelierVersion = '1.2.6.22';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -254,6 +254,7 @@
       #screen {
         position: absolute; top: 0; left: 0; width: 320px; height: 240px; transform-origin: top left;
         --screen-bar: 32px;
+        --chat-bar: 32px;
       }
       #display[data-screen="calc"] #screen { --screen-bar: 22px; }
       #screen button { min-height: 27px; padding: 2px 7px; font-size: 12px; border-radius: 5px; }
@@ -331,10 +332,10 @@
       .math-demo-caret { display: inline-block; }
       #math-demo-typing:not([hidden]) ~ .calc-workspace:not(:focus-within) #calc-caret { visibility: hidden; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
-      #chat { overflow: hidden; }
+      #chat { inset: 0 0 var(--chat-bar); overflow: hidden; }
       #chat[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
       #chat iframe {
-        position: absolute; display: block; top: 0; left: 0; width: 375px; height: 243.75px;
+        position: absolute; display: block; top: 0; left: 0; width: 375px; height: calc(100% * 375 / 320);
         border: 0; transform: scale(0.8533333333); transform-origin: top left; background: white;
       }
       #chat-message { position: relative; z-index: 1; pointer-events: none; margin: 8px;
@@ -379,6 +380,7 @@
       }
       .mode-switch button { flex: 0 0 auto; font-weight: 600; }
       #screen-menu-toggle { margin-inline-start: auto; }
+      #display[data-screen="chat"] .mode-switch { inset: auto 0 0; height: var(--chat-bar); }
       #display[data-screen="calc"] .mode-switch {
         align-items: center; gap: 6px; padding: 3px 5px 1px;
         background: #46537e; color: #f7f8ff; font: 16px/1 'Atelier VT323', monospace;
@@ -407,6 +409,7 @@
       .panel p { margin: 0 0 8px; }
       .error { color: #852e18; margin: 6px 0 0; }
       .overlay-panel { z-index: 4; padding: 7px; background: #f7faf2; color: #183027; }
+      #display[data-screen="chat"] .overlay-panel:not([data-standalone]) { inset: 0 0 var(--chat-bar); }
       .overlay-panel p { font-size: 12px; }
       .overlay-panel .toolbar { margin-top: 6px; }
       #atelier-version { margin: 0 0 5px; font-weight: 600; }

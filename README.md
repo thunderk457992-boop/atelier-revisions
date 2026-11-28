@@ -27,7 +27,7 @@ Les huit chapitres proposent quatre séries chacun. Le chapitre par défaut comb
 
 ## Mode lecture ChatGPT
 
-Après un envoi, Atelier masque la zone de saisie quand le message apparaît, que ChatGPT répond et que le brouillon est vide. Dans le bandeau, **Lecture** libère aussi la place manuellement et **Écrire** réaffiche la saisie. Un brouillon avec du texte ou des pièces jointes reste accessible. Ouvrir **Caméra** réactive la saisie pour pouvoir joindre une nouvelle photo.
+Après un envoi, Atelier masque la zone de saisie quand le message apparaît, que ChatGPT répond et que le brouillon est vide. En bas du cadre ChatGPT, **Lecture** libère aussi la place manuellement et **Écrire** réaffiche la saisie. Un brouillon avec du texte ou des pièces jointes reste accessible. Ouvrir **Caméra** réactive la saisie pour pouvoir joindre une nouvelle photo.
 
 ## Mises à jour depuis Safari
 
@@ -37,7 +37,7 @@ Si la recherche de mises à jour échoue, rouvrir le lien d’installation dans 
 
 ## Caméra
 
-Dans le mode **ChatGPT**, toucher **Caméra** dans le bandeau du cadre. L’entrée du menu **+** de ChatGPT reste une autre voie lorsqu’elle apparaît. Autoriser Safari à accéder à la caméra lorsque l’iPhone le demande. Si la vidéo attend une interaction, toucher **Démarrer l’aperçu**. En cas de refus, ouvrir `chatgpt.com` dans Safari et vérifier **Menu de la page → Réglages du site web → Appareil photo**. Le panneau affiche l’état de l’autorisation lorsque Safari le communique et le nom de l’erreur éventuelle. [Réglages Safari](https://support.apple.com/guide/iphone/browse-the-web-privately-iphb01fc3c85/ios)
+Dans le mode **ChatGPT**, toucher **Caméra** en bas du cadre. L’entrée du menu **+** de ChatGPT reste une autre voie lorsqu’elle apparaît. Autoriser Safari à accéder à la caméra lorsque l’iPhone le demande. Si la vidéo attend une interaction, toucher **Démarrer l’aperçu**. En cas de refus, ouvrir `chatgpt.com` dans Safari et vérifier **Menu de la page → Réglages du site web → Appareil photo**. Le panneau affiche l’état de l’autorisation lorsque Safari le communique et le nom de l’erreur éventuelle. [Réglages Safari](https://support.apple.com/guide/iphone/browse-the-web-privately-iphb01fc3c85/ios)
 
 La caméra native du menu **+** et **Menu → Appareil photo iOS (plein écran)** ouvrent volontairement l’interface système. Safari gère cette interface et son affichage. La caméra intégrée utilise la résolution maximale annoncée pour la photo quand `ImageCapture` le permet, puis essaie une photo avec les réglages par défaut. Si la prise de photo est indisponible, elle capture une image à la résolution du flux vidéo. [Documentation WebKit](https://webkit.org/blog/16574/webkit-features-in-safari-18-4/)
 
