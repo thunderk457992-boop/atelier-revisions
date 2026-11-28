@@ -1,6 +1,6 @@
 # Atelier Révisions
 
-Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose un écran logique de 320 × 240 pixels, calibrable à 57 × 43 mm, des calculs scientifiques, des graphes, des suites, des statistiques et un historique local. Le mode ChatGPT utilise le site et la session Safari. Il comprend un aperçu caméra et peut transmettre la photo à sa résolution de capture au sélecteur de fichiers de ChatGPT.
+Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose un écran logique de 320 × 240 pixels, calibrable à 57 × 43 mm, des calculs scientifiques et une démonstration mathématique. Le mode ChatGPT utilise le site et la session Safari. Il comprend un aperçu caméra et peut transmettre la photo à sa résolution de capture au sélecteur de fichiers de ChatGPT.
 
 ## Installation sur iPhone
 
@@ -9,7 +9,7 @@ Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose 
 3. Si une copie avait été installée manuellement, remplacer cette copie ou la désactiver si les deux apparaissent dans Userscripts.
 4. Recharger [chatgpt.com](https://chatgpt.com/) et toucher **Révisions**. Le calibrage et l’historique existants sont enregistrés localement sur chatgpt.com.
 
-Dans le bandeau de la calculatrice, **AUTO · IA** ouvre ChatGPT et **⋯** ouvre **Menu**. Le calibrage et les réglages de la démo sont accessibles directement dans ce panneau. Les graphes, les suites, les stats et l’historique sont regroupés sous **Outils de calcul**. **RAD** est l’unité d’angle par défaut et le bandeau reflète le réglage enregistré. **MP** désigne la présentation mathématique. Dans ChatGPT, **Calculatrice** ramène aux calculs. Passer d’un mode à l’autre conserve le calcul en cours et la conversation ouverte. Dans le mode Calculatrice, toucher **⋯ → Clavier scientifique** pour afficher les touches et **⋯ → Masquer le clavier** pour retrouver l’écran de calcul seul. L’icône de batterie du bandeau bleu est illustrative.
+Dans le bandeau de la calculatrice, **AUTO · IA** ouvre ChatGPT. Sous le bandeau, **Réglages** donne accès au calibrage et aux commandes de la démo. **RAD** est l’unité d’angle par défaut et le bandeau reflète le réglage enregistré. **MP** désigne la présentation mathématique. Dans ChatGPT, **Calculatrice** ramène aux calculs. Passer d’un mode à l’autre conserve le calcul en cours et la conversation ouverte. Dans la calculatrice, toucher **Réglages → Clavier scientifique** pour afficher les touches et **Réglages → Masquer le clavier** pour retrouver l’écran de calcul seul. L’icône de batterie du bandeau bleu est illustrative.
 
 Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la droite pour revenir à la calculatrice. Les champs de saisie, les boutons et l’écran de capture gardent leurs gestes habituels.
 
@@ -17,7 +17,7 @@ Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la d
 
 La calculatrice ouvre la **Démo auto** par défaut. La 1.2.6.11 réactive la démo pour les anciens réglages qui l’avaient laissée éteinte. Six lignes s’affichent aussitôt, avec le calcul à gauche et le résultat à droite. Une opération s’ajoute toutes les 60 secondes tant que la calculatrice est au premier plan. Chaque série compte 30 opérations et la série suivante commence automatiquement à l’échéance suivante. Les opérations de la série en cours restent accessibles en faisant défiler la liste.
 
-Dans **Menu**, choisir le **Chapitre de maths**, toucher **Pause** ou **Reprendre**, ou décocher **Démo automatique**. Le choix du chapitre et l’activation sont mémorisés sur l’appareil. Les huit chapitres proposent quatre séries chacun. Les angles des exercices de trigonométrie sont exprimés en radians.
+Dans **Réglages**, choisir le **Chapitre de maths**, toucher **Pause** ou **Reprendre**, ou décocher **Démo automatique**. Le choix du chapitre et l’activation sont mémorisés sur l’appareil. Les huit chapitres proposent quatre séries chacun. Les angles des exercices de trigonométrie sont exprimés en radians.
 
 ## Mode lecture ChatGPT
 

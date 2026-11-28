@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.11
+// @version      1.2.6.12
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.11';
+  const atelierVersion = '1.2.6.12';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -253,8 +253,6 @@
       .view, .overlay-panel {
         position: absolute; inset: var(--screen-bar) 0 0; overflow: auto; overscroll-behavior: contain;
       }
-      .screen-pad { padding: 6px 9px; }
-      .screen-kicker { color: #b7d6ac; font: 600 12px/1.4 ui-monospace, monospace; }
       #display[data-screen="calc"]::after { border-color: #8e9cba; }
       #calc { background: #f1f6ff; color: #142f51; font-family: 'Atelier VT323', monospace; }
       .calc-status { display: none; white-space: nowrap; }
@@ -272,6 +270,11 @@
         height: 4px; background: #ffad42; border-radius: 1px 1px 0 0;
       }
       .calc-workspace { display: flex; align-items: center; flex-wrap: wrap; padding: 0 4px; }
+      #screen #calc-settings-toggle {
+        flex: none; min-height: 26px; padding: 0 6px; border: 0; background: transparent;
+        color: #314d73; font: 15px/1 'Atelier VT323', monospace;
+        text-decoration: underline; text-underline-offset: 2px;
+      }
       .calc-entry { position: relative; flex: 1 1 0; min-width: 0;
         --text-inset: 6px; font-size: 24px; line-height: 1.12; }
       #expression {
@@ -324,29 +327,12 @@
       .math-demo-operation { flex: 1; min-width: 0; }
       .math-demo-result { max-width: 58%; text-align: end; }
       #math-demo-settings { margin-top: 8px; font-size: 12px; }
-      #calculator-tools { font-size: 12px; }
-      #calculator-tools summary { padding-block: 3px; cursor: pointer; }
-      #calculator-tools nav { margin-top: 3px; }
-      #calculator-tools[hidden] + #math-demo-settings { display: none; }
+      #display:not([data-screen="calc"]) #math-demo-settings { display: none; }
       .math-demo-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
       #math-demo-settings label { display: block; }
       #math-demo-enabled { margin: 0 4px 0 0; vertical-align: middle; }
       #math-demo-chapter { max-width: 100%; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
-      #graph-output { position: relative; }
-      canvas { display: block; width: 240px; height: 180px; margin-inline: auto; }
-      #graph-message { position: absolute; bottom: 6px; left: 6px; padding: 4px 6px; background: #16352d; }
-      .tool-settings { margin-bottom: 4px; padding: 0 6px; }
-      .tool-settings summary { min-height: 24px; padding: 2px 0; cursor: pointer; font-size: 13px; }
-      .tool-settings .panel { background: #f9fbf6; color: #183027; padding: 5px; border-radius: 6px; }
-      table { width: 100%; border-collapse: collapse; font: 13px/1.35 ui-monospace, monospace; }
-      th, td { text-align: left; padding: 6px; border-bottom: 1px solid #567b69; overflow-wrap: anywhere; }
-      thead { position: sticky; top: 0; background: #16352d; }
-      .history { padding: 0; margin: 0; list-style: none; }
-      .history button {
-        display: block; width: 100%; text-align: left; color: #e6f5db; background: #26483b;
-        margin-bottom: 5px; border-color: #608574; overflow-wrap: anywhere; font-family: ui-monospace, monospace;
-      }
       #chat { overflow: hidden; }
       #chat[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
       #chat iframe {
@@ -395,7 +381,7 @@
       }
       .mode-switch button { flex: 0 0 auto; font-weight: 600; }
       #screen-menu-toggle { margin-inline-start: auto; }
-      .calc-auto-label, .calc-menu-icon { display: none; }
+      .calc-auto-label { display: none; }
       #display[data-screen="calc"] .mode-switch {
         align-items: center; justify-content: space-between; gap: 2px; padding: 2px 6px 2px 7px;
         background: #385a91; color: #fff; font: 16px/1 'Atelier VT323', monospace;
@@ -403,21 +389,17 @@
       #display[data-screen="calc"] .mode-switch button {
         min-height: 22px; padding: 0 2px; border: 0; background: transparent; color: inherit; font: inherit;
       }
-      #display[data-screen="calc"] .mode-switch [data-mode="calc"] { display: none; }
+      #display[data-screen="calc"] .mode-switch [data-mode="calc"],
+      #display[data-screen="calc"] #screen-menu-toggle { display: none; }
       #display[data-screen="calc"] .calc-auto-label { display: inline; }
-      #display[data-screen="calc"] .mode-ai-label { color: #d4f1b8; font-size: 11px; }
       #display[data-screen="calc"] .calc-status { display: contents; }
       #display[data-screen="calc"] .calc-battery { display: block; }
-      #display[data-screen="calc"] #screen-menu-toggle { margin-inline-start: 0; min-width: 24px; }
-      #display[data-screen="calc"] .screen-menu-label { display: none; }
-      #display[data-screen="calc"] .calc-menu-icon { display: inline; font: 19px/1 system-ui, sans-serif; }
       #display:not([data-screen="chat"]) #chat-reading-toggle { display: none; }
       .mode-switch [data-mode="calc"][aria-pressed="true"] {
         background: #385a91; color: #fff; border-color: #385a91;
       }
-      .tabs, .toolbar, .field-row { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-      .tabs button { flex: 1 1 auto; }
-      .mode-switch [data-mode="chat"][aria-pressed="true"], .tabs button[aria-pressed="true"], .primary {
+      .toolbar, .field-row { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+      .mode-switch [data-mode="chat"][aria-pressed="true"], .primary {
         background: #214b3a; color: #f2f9ed; border-color: #214b3a;
       }
       .toolbar { margin-top: 5px; }
@@ -431,7 +413,6 @@
       .keys .equals { grid-column: span 2; background: #eac38c; border-color: #c6a070; color: #302416; }
       #function-keys { margin-top: 7px; }
       .field-row label { flex: 1 1 95px; min-width: 0; }
-      .field-row label.narrow { flex-basis: 66px; }
       form.panel label { display: block; margin-bottom: 5px; font-size: 13px; }
       .field, select {
         display: block; width: 100%; min-height: 29px; margin-top: 2px; padding: 3px 5px;
@@ -443,6 +424,8 @@
       .overlay-panel p { font-size: 12px; }
       .overlay-panel .toolbar { margin-top: 6px; }
       #atelier-version { margin: 0 0 5px; font-weight: 600; }
+      #calc-settings-close { display: none; position: absolute; top: 4px; right: 7px; }
+      #display[data-screen="calc"] #calc-settings-close { display: block; }
     </style>
 
     <button id="launch" type="button">Révisions</button>
@@ -455,7 +438,7 @@
               <span title="Notation normale">NORMAL</span>
               <span title="Précision flottante">FLOTT</span>
             </div>
-            <button type="button" data-mode="chat" aria-pressed="false" aria-label="ChatGPT" title="Ouvrir ChatGPT"><span class="calc-auto-label">AUTO</span> <span class="mode-ai-label">IA</span></button>
+            <button type="button" data-mode="chat" aria-pressed="false" aria-label="ChatGPT" title="Ouvrir ChatGPT"><span class="calc-auto-label">AUTO · </span>IA</button>
             <div class="calc-status">
               <span title="Calcul dans les réels">RÉEL</span>
               <span id="unit-label"></span>
@@ -463,7 +446,7 @@
             </div>
             <button type="button" id="camera-open" class="primary" hidden>Caméra</button>
             <button type="button" id="chat-reading-toggle" hidden>Lecture</button>
-            <button type="button" id="screen-menu-toggle" aria-label="Menu" aria-controls="screen-menu" aria-expanded="false"><span class="screen-menu-label">Menu</span><span class="calc-menu-icon" aria-hidden="true">⋯</span></button>
+            <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
             <span class="calc-battery" aria-hidden="true"></span>
           </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
@@ -477,6 +460,7 @@
                 </div>
               </div>
               <output id="answer" for="expression" aria-live="polite"></output>
+              <button id="calc-settings-toggle" type="button" aria-controls="screen-menu" aria-expanded="false">Réglages</button>
               <p class="screen-note" id="calc-note"></p>
             </div>
             <div id="calc-panel" class="panel">
@@ -498,71 +482,6 @@
                 <ol id="math-demo-operations" role="list" aria-live="polite" aria-relevant="additions"></ol>
               </div>
             </section>
-          </section>
-          <section id="graph" class="view" aria-label="Écran graphique" hidden>
-            <details class="tool-settings">
-              <summary>Réglages du graphe</summary>
-              <form id="graph-panel" class="panel" hidden>
-                <div class="field-row">
-                  <label>f(x)<input class="field" name="first" value="x^2" maxlength="260" spellcheck="false"></label>
-                  <label>g(x)<input class="field" name="second" placeholder="Facultative" maxlength="260" spellcheck="false"></label>
-                </div>
-                <div class="field-row">
-                  <label class="narrow">x min<input class="field" name="xmin" type="number" step="any" required value="-5"></label>
-                  <label class="narrow">x max<input class="field" name="xmax" type="number" step="any" required value="5"></label>
-                  <label class="narrow">y min<input class="field" name="ymin" type="number" step="any" required value="-5"></label>
-                  <label class="narrow">y max<input class="field" name="ymax" type="number" step="any" required value="10"></label>
-                </div>
-                <button class="primary" type="submit">Tracer</button>
-                <p id="graph-error" class="error" role="status" hidden></p>
-              </form>
-            </details>
-            <div id="graph-output">
-              <canvas id="chart" width="320" height="240" role="img" aria-label="Graphique de fonctions"></canvas>
-              <p class="screen-note" id="graph-message" role="status" hidden></p>
-            </div>
-          </section>
-          <section id="sequence" class="view screen-pad" aria-label="Termes de la suite" tabindex="0" hidden>
-            <details class="tool-settings">
-              <summary>Réglages de la suite</summary>
-              <form id="sequence-panel" class="panel" hidden>
-                <label>Définition<select name="kind"><option value="explicit">Explicite u(n)</option>
-                  <option value="recursive">Récurrence u(n+1)</option></select></label>
-                <div class="field-row">
-                  <label>Expression<input class="field" name="formula" value="2*n+1" maxlength="260" spellcheck="false"></label>
-                  <label id="initial-label" hidden>Valeur initiale<input class="field" name="initial" value="1" maxlength="80"></label>
-                </div>
-                <div class="field-row">
-                  <label>Premier indice<input class="field" name="start" type="number" min="0" max="1000000" required value="0"></label>
-                  <label>Nombre de termes<input class="field" name="count" type="number" min="1" max="100" required value="10"></label>
-                </div>
-                <p id="sequence-hint">n désigne l’indice du terme.</p>
-                <button class="primary" type="submit">Calculer les termes</button>
-                <p id="sequence-error" class="error" role="status" hidden></p>
-              </form>
-            </details>
-            <div class="screen-kicker">Suite numérique</div>
-            <table><thead><tr><th scope="col">n</th><th scope="col">u(n)</th></tr></thead>
-              <tbody id="terms"></tbody></table>
-          </section>
-          <section id="stats" class="view screen-pad" aria-label="Résultats statistiques" tabindex="0" hidden>
-            <details class="tool-settings">
-              <summary>Série statistique</summary>
-              <form id="stats-panel" class="panel" hidden>
-                <label>Valeurs<input class="field" name="values" maxlength="3000" value="1 2 3 4 5" spellcheck="false"
-                  aria-describedby="stats-hint"></label>
-                <p id="stats-hint">Séparez les valeurs par des espaces ou des points-virgules. Exemple : 1,5 2 3.</p>
-                <button class="primary" type="submit">Analyser</button>
-                <p id="stats-error" class="error" role="status" hidden></p>
-              </form>
-            </details>
-            <div class="screen-kicker">Statistiques descriptives</div>
-            <table><tbody id="statistics"></tbody></table>
-          </section>
-          <section id="history" class="view screen-pad" aria-label="Historique des calculs" hidden>
-            <div class="screen-kicker">Historique des calculs</div>
-            <ol id="history-list" class="history"></ol>
-            <p id="history-empty" class="screen-note">Aucun calcul enregistré.</p>
           </section>
           <section id="chat" class="view" aria-label="Écran ChatGPT" aria-hidden="true" inert>
             <p id="chat-message" role="status" hidden></p>
@@ -599,15 +518,7 @@
 
           <section id="screen-menu" class="overlay-panel" aria-label="Menu Atelier" hidden>
             <p id="atelier-version">Atelier Révisions ${atelierVersion}</p>
-            <details id="calculator-tools">
-              <summary>Outils de calcul</summary>
-              <nav class="tabs" aria-label="Outils de calcul">
-                <button type="button" data-mode="graph" aria-pressed="false">Graphes</button>
-                <button type="button" data-mode="sequence" aria-pressed="false">Suites</button>
-                <button type="button" data-mode="stats" aria-pressed="false">Stats</button>
-                <button type="button" data-mode="history" aria-pressed="false">Historique</button>
-              </nav>
-            </details>
+            <button id="calc-settings-close" type="button">Fermer</button>
             <div id="math-demo-settings">
               <div class="math-demo-settings-row">
                 <label><input id="math-demo-enabled" type="checkbox"> Démo automatique</label>
@@ -658,12 +569,8 @@
   const caret = get('calc-caret');
   const caretTrack = get('calc-caret-track');
   const caretMeasure = get('calc-caret-measure');
-  const canvas = get('chart');
-  const graphForm = get('graph-panel');
-  const sequenceForm = get('sequence-panel');
-  const statsForm = get('stats-panel');
   const calibrationForm = get('calibration-panel');
-  const modes = ['calc', 'graph', 'sequence', 'stats', 'history', 'chat', 'camera'];
+  const modes = ['calc', 'chat', 'camera'];
   const cameraVideo = get('camera-video');
   const cameraImage = get('camera-photo');
   const cameraFile = get('camera-file');
@@ -1082,7 +989,7 @@
   get('keypad-toggle').addEventListener('click', () => {
     setCalcKeypad(get('calc-keypad').hidden);
     setScreenMenu(false);
-    get('screen-menu-toggle').focus({preventScroll: true});
+    get('calc-settings-toggle').focus({preventScroll: true});
   });
 
   get('calc-panel').addEventListener('click', event => {
@@ -1127,228 +1034,6 @@
     updateUnit();
     savePreferences();
   });
-
-  function niceStep(span) {
-    const approximate = span / 6;
-    const magnitude = 10 ** Math.floor(Math.log10(approximate));
-    return ([1, 2, 5, 10].find(factor => factor * magnitude >= approximate) ?? 10) * magnitude;
-  }
-
-  function drawGraph() {
-    const data = graphForm.elements;
-    const xmin = data.xmin.valueAsNumber;
-    const xmax = data.xmax.valueAsNumber;
-    const ymin = data.ymin.valueAsNumber;
-    const ymax = data.ymax.valueAsNumber;
-    const xspan = xmax - xmin;
-    const yspan = ymax - ymin;
-    if (![xmin, xmax, ymin, ymax].every(value => within(value, -1e12, 1e12)) ||
-        !within(xspan, 1e-9, 2e12) || !within(yspan, 1e-9, 2e12)) {
-      fail('Vérifiez que chaque minimum est inférieur au maximum et que la fenêtre est dans les limites.');
-    }
-
-    const curves = [
-      {label: 'f', source: data.first.value.trim(), color: '#c8ef86', offset: 10},
-      {label: 'g', source: data.second.value.trim(), color: '#ffd193', offset: 165},
-    ].filter(curve => curve.source).map(curve => ({ ...curve, evaluate: compile(curve.source, ['x']) }));
-    if (!curves.length) fail('Saisissez au moins une fonction de x.');
-
-    const ctx = canvas.getContext('2d');
-    const plot = { left: 43, right: 309, top: 22, bottom: 209 };
-    const px = x => plot.left + (x - xmin) / xspan * (plot.right - plot.left);
-    const py = y => plot.bottom - (y - ymin) / yspan * (plot.bottom - plot.top);
-    ctx.fillStyle = '#16352d';
-    ctx.fillRect(0, 0, logicalWidth, logicalHeight);
-    ctx.font = '10px monospace';
-    ctx.lineWidth = 1;
-
-    const xstep = niceStep(xspan);
-    for (let i = 0; i < 18; i++) {
-      const value = (Math.ceil(xmin / xstep) + i) * xstep;
-      if (value > xmax) break;
-      const x = px(value);
-      ctx.strokeStyle = Math.abs(value) < xstep * 1e-6 ? '#a3bb9f' : '#406153';
-      ctx.beginPath(); ctx.moveTo(x, plot.top); ctx.lineTo(x, plot.bottom); ctx.stroke();
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#d7eccd';
-      ctx.fillText(format(value), x, plot.bottom + 14, 49);
-    }
-
-    const ystep = niceStep(yspan);
-    for (let i = 0; i < 18; i++) {
-      const value = (Math.ceil(ymin / ystep) + i) * ystep;
-      if (value > ymax) break;
-      const y = py(value);
-      ctx.strokeStyle = Math.abs(value) < ystep * 1e-6 ? '#a3bb9f' : '#406153';
-      ctx.beginPath(); ctx.moveTo(plot.left, y); ctx.lineTo(plot.right, y); ctx.stroke();
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#d7eccd';
-      ctx.fillText(format(value), plot.left - 4, y + 3, 36);
-    }
-    ctx.strokeStyle = '#83a28c';
-    ctx.strokeRect(plot.left, plot.top, plot.right - plot.left, plot.bottom - plot.top);
-
-    let drewCurve = false;
-    for (const {label, source, color, offset, evaluate} of curves) {
-      ctx.fillStyle = color;
-      ctx.textAlign = 'left';
-      ctx.fillText(`${label}(x) = ${source}`, offset, 14, 146);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(plot.left, plot.top, plot.right - plot.left, plot.bottom - plot.top);
-      ctx.clip();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      let previous = null;
-      for (let i = 0; i <= 640; i++) {
-        const x = xmin + xspan * i / 640;
-        const value = evaluate({ x });
-        const y = py(value);
-        if (!Number.isFinite(y) || Math.abs(y) > 10000) {
-          previous = null;
-          continue;
-        }
-        if (y >= plot.top && y <= plot.bottom) drewCurve = true;
-        const crossesWindow = previous !== null &&
-          ((previous < plot.top && y > plot.bottom) || (previous > plot.bottom && y < plot.top));
-        if (previous === null || crossesWindow) ctx.moveTo(px(x), y);
-        else ctx.lineTo(px(x), y);
-        previous = y;
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-    canvas.setAttribute('aria-label', `Graphique de ${curves.map(curve => curve.source).join(' et ')}, x de ${xmin} à ${xmax}, y de ${ymin} à ${ymax}.`);
-    showMessage('graph-message', drewCurve ? '' : 'Aucune courbe visible dans cette fenêtre.');
-  }
-
-  function tableRows(id, rows, rowHeading = false) {
-    const fragment = document.createDocumentFragment();
-    for (const [label, value] of rows) {
-      const row = document.createElement('tr');
-      const left = document.createElement(rowHeading ? 'th' : 'td');
-      if (rowHeading) left.scope = 'row';
-      left.textContent = label;
-      const right = document.createElement('td');
-      right.textContent = typeof value === 'number' ? format(value) : value;
-      row.append(left, right);
-      fragment.append(row);
-    }
-    get(id).replaceChildren(fragment);
-  }
-
-  function calculateSequence() {
-    const fields = sequenceForm.elements;
-    const recursive = fields.kind.value === 'recursive';
-    const start = fields.start.valueAsNumber;
-    const count = fields.count.valueAsNumber;
-    if (!Number.isInteger(start) || !Number.isInteger(count) ||
-        !within(start, 0, 1e6) || !within(count, 1, 100)) fail('Vérifiez l’indice et le nombre de termes.');
-
-    const evaluate = compile(fields.formula.value, recursive ? ['n', 'u'] : ['n']);
-    let u = recursive ? finite(compile(fields.initial.value)({})) : 0;
-    const rows = [];
-    for (let offset = 0; offset < count; offset++) {
-      const n = start + offset;
-      if (!recursive) u = finite(evaluate({ n }));
-      rows.push([n, u]);
-      if (recursive && offset < count - 1) u = finite(evaluate({ n, u }));
-    }
-    tableRows('terms', rows);
-    get('sequence').scrollTop = 0;
-  }
-
-  function calculateStatistics() {
-    const source = statsForm.elements.values.value.trim();
-    const tokens = source ? source.split(/[;\s]+/u).filter(Boolean) : [];
-    if (!within(tokens.length, 1, 500)) fail('Saisissez de 1 à 500 valeurs.');
-    const values = tokens.map(token => {
-      if (!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/iu.test(token)) fail(`Valeur invalide « ${token} ».`);
-      const value = Number(token.replace(',', '.'));
-      if (!within(value, -1e150, 1e150)) fail('Valeur hors limites.');
-      return value;
-    }).sort((left, right) => left - right);
-    const count = values.length;
-    let mean = 0;
-    let squareSum = 0;
-    for (const [index, value] of values.entries()) {
-      const delta = value - mean;
-      mean += delta / (index + 1);
-      squareSum += delta * (value - mean);
-    }
-    const middle = Math.floor(count / 2);
-    const median = count % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
-    tableRows('statistics', [
-      ['Effectif', count], ['Moyenne', mean], ['Médiane', median],
-      ['Minimum', values[0]], ['Maximum', values[count - 1]],
-      ['Q1', values[Math.ceil(count / 4) - 1]], ['Q3', values[Math.ceil(3 * count / 4) - 1]],
-      ['Écart type σ', Math.sqrt(Math.max(0, squareSum / count))],
-      ['Écart type s', count > 1 ? Math.sqrt(Math.max(0, squareSum / (count - 1))) : '—'],
-    ], true);
-    get('stats').scrollTop = 0;
-  }
-
-  sequenceForm.elements.kind.addEventListener('change', event => {
-    const recursive = event.target.value === 'recursive';
-    const formula = sequenceForm.elements.formula;
-    if (recursive && formula.value === '2*n+1') formula.value = '2*u+1';
-    if (!recursive && formula.value === '2*u+1') formula.value = '2*n+1';
-    get('initial-label').hidden = !recursive;
-    get('sequence-hint').textContent = recursive
-      ? 'n désigne l’indice courant, u le terme courant. L’expression donne u(n+1).'
-      : 'n désigne l’indice du terme.';
-  });
-
-  function renderTool(form, tool, errorId) {
-    const focused = shadow.activeElement;
-    if (focused && form.contains(focused)) focused.blur();
-    try {
-      tool();
-      showMessage(errorId, '');
-      form.closest('details').open = false;
-      get(mode).scrollTop = 0;
-    } catch (error) {
-      showMessage(errorId, error.message);
-      get(errorId).scrollIntoView({block: 'nearest'});
-    }
-  }
-
-  const tools = new Map([
-    ['graph', [graphForm, drawGraph, 'graph-error']],
-    ['sequence', [sequenceForm, calculateSequence, 'sequence-error']],
-    ['stats', [statsForm, calculateStatistics, 'stats-error']],
-  ]);
-
-  for (const [form, run, errorId] of tools.values()) {
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      renderTool(form, run, errorId);
-    });
-  }
-
-  function renderHistory() {
-    const fragment = document.createDocumentFragment();
-    for (const entry of settings.history) {
-      const row = document.createElement('li');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = `${entry.expression} = ${format(entry.value)}`;
-      button.addEventListener('click', () => {
-        expression.value = entry.expression;
-        expression.setSelectionRange(expression.value.length, expression.value.length);
-        get('answer').textContent = format(entry.value);
-        showMessage('calc-note', '');
-        justEvaluated = false;
-        selectMode('calc');
-      });
-      row.append(button);
-      fragment.append(row);
-    }
-    get('history-list').replaceChildren(fragment);
-    get('history-empty').hidden = settings.history.length > 0;
-    get('history').scrollTop = 0;
-  }
 
   function currentChatURL() {
     try {
@@ -1508,18 +1193,13 @@
     chat.toggleAttribute('inert', mode !== 'chat');
 
     const mainMode = mode === 'camera' || mode === 'chat' ? 'chat' : 'calc';
-    get('calculator-tools').hidden = mainMode !== 'calc';
     get('camera-open').hidden = mode !== 'chat';
     get('chat-actions').hidden = mode !== 'chat';
     get('camera-actions').hidden = mode !== 'camera';
     for (const button of shadow.querySelectorAll('[data-mode]')) {
-      const target = button.dataset.mode;
-      const active = target === 'calc' || target === 'chat' ? mainMode : mode;
-      button.setAttribute('aria-pressed', String(target === active));
+      button.setAttribute('aria-pressed', String(button.dataset.mode === mainMode));
     }
 
-    if (tools.has(mode)) renderTool(...tools.get(mode));
-    if (mode === 'history') renderHistory();
     if (mode === 'chat') loadChat();
     else get(mode).scrollTop = 0;
   }
@@ -2339,17 +2019,25 @@
   function setScreenMenu(open) {
     const menu = get('screen-menu');
     menu.hidden = !open;
-    get('screen-menu-toggle').setAttribute('aria-expanded', String(open));
+    get('screen-menu-toggle').setAttribute('aria-expanded', String(open && mode !== 'calc'));
+    get('calc-settings-toggle').setAttribute('aria-expanded', String(open && mode === 'calc'));
     if (open) {
       get('keypad-toggle').hidden = mode !== 'calc';
       menu.scrollTop = 0;
     }
   }
 
-  get('screen-menu-toggle').addEventListener('click', () => {
-    const open = get('screen-menu').hidden;
-    if (!calibrationForm.hidden) closeCalibration();
-    setScreenMenu(open);
+  for (const id of ['screen-menu-toggle', 'calc-settings-toggle']) {
+    get(id).addEventListener('click', () => {
+      const open = get('screen-menu').hidden;
+      if (!calibrationForm.hidden) closeCalibration();
+      setScreenMenu(open);
+      if (open && mode === 'calc') get('calc-settings-close').focus({preventScroll: true});
+    });
+  }
+  get('calc-settings-close').addEventListener('click', () => {
+    setScreenMenu(false);
+    get('calc-settings-toggle').focus({preventScroll: true});
   });
   get('calibration-close').addEventListener('click', closeCalibration);
 
