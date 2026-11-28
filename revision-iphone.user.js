@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.31
+// @version      1.2.6.32
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.31';
+  const atelierVersion = '1.2.6.32';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -266,6 +266,14 @@
         position: absolute; inset: var(--screen-bar) 0 0; overflow: auto; overscroll-behavior: contain;
       }
       #display[data-screen="calc"]::after { border-color: #9da3aa; }
+      #display[data-calc-standby]::after { border-color: #000; }
+      #display[data-calc-standby] :is(#mode-switch, #calc) { visibility: hidden; }
+      #screen #calc-wake {
+        position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6;
+        background: #000; border: 0; border-radius: 0; padding: 0;
+        touch-action: none; -webkit-tap-highlight-color: transparent;
+      }
+      #calc-wake:focus-visible { outline-color: #fff; outline-offset: -4px; }
       #calc {
         --calc-gutter: 5px;
         --calc-ink: #0b0b0b;
@@ -279,7 +287,7 @@
       .calc-battery {
         display: none; position: relative; flex: none; margin-inline-start: 2px; width: 9px; height: 12px; padding: 1px;
         border: 1px solid #e7b475; border-radius: 1px;
-        background: #91c97e content-box;
+        background: linear-gradient(to top, #e94c4c 2px, transparent 2px) content-box;
       }
       .calc-battery::before {
         content: ""; position: absolute; bottom: 100%; left: 1px; right: 1px;
@@ -585,6 +593,7 @@
             </div>
             <p id="calibration-error" class="error" role="status" hidden></p>
           </form>
+          <button id="calc-wake" type="button" aria-label="Réveiller l’écran de la calculatrice" hidden></button>
         </div>
       </div>
 
@@ -597,6 +606,7 @@
   const screen = get('screen');
   const expression = get('expression');
   const calcEdit = get('calc-edit');
+  const calcWake = get('calc-wake');
   const caret = get('calc-caret');
   const caretTrack = get('calc-caret-track');
   const caretMeasure = get('calc-caret-measure');
@@ -702,7 +712,7 @@
   const mathDemoSeriesCount = 4;
   const mathDemoHistoryLimit = mathDemoSeriesLength * mathDemoSeriesCount;
   const mathDemoOpeningDelay = 10_000;
-  const mathDemoDelay = 60_000;
+  const mathDemoDelay = 120_000;
   const mathDemoCharacterDelay = 85;
 
   function logarithmDemo(series, row) {
@@ -1313,7 +1323,8 @@
 
     surface.addEventListener('touchstart', event => {
       start = null;
-      if (!canSwipe() || event.touches.length !== 1 || event.target.closest?.(swipeControlSelector) ||
+      if (!canSwipe() || event.touches.length !== 1 ||
+          (event.target !== calcWake && event.target.closest?.(swipeControlSelector)) ||
           (insideApp && !screen.contains(event.target))) return;
       const {identifier, clientX, clientY} = event.touches[0];
       start = {identifier, x: clientX, y: clientY, mode, time: performance.now(), moving: false};
@@ -1355,8 +1366,59 @@
 
   enableModeSwipes(app);
 
+  const calcIdleDelay = 10_000;
+  const calcDoubleTapDelay = 450;
+  let calcIdleTimer;
+  let firstWakeTap = null;
+
+  function clearCalculatorStandby() {
+    calcWake.hidden = true;
+    display.removeAttribute('data-calc-standby');
+    firstWakeTap = null;
+  }
+
+  function syncCalculatorStandby() {
+    window.clearTimeout(calcIdleTimer);
+    if (app.hidden || calculatorView.hidden || !calibrationForm.hidden || document.hidden) {
+      clearCalculatorStandby();
+    } else if (calcWake.hidden) {
+      calcIdleTimer = window.setTimeout(() => {
+        expression.blur();
+        display.setAttribute('data-calc-standby', '');
+        calcWake.hidden = false;
+      }, calcIdleDelay);
+    }
+  }
+
+  calcWake.addEventListener('click', event => {
+    const now = performance.now();
+    // Le bouton natif reçoit le clic clavier et l’activation des lecteurs d’écran.
+    if (event.detail !== 0 && (firstWakeTap === null || now - firstWakeTap > calcDoubleTapDelay)) {
+      firstWakeTap = now;
+      return;
+    }
+    clearCalculatorStandby();
+    syncCalculatorStandby();
+    if (event.detail === 0) calcEdit.focus({preventScroll: true});
+  });
+  for (const type of ['touchmove', 'touchcancel']) {
+    calcWake.addEventListener(type, () => { firstWakeTap = null; }, {passive: true});
+  }
+  for (const type of ['pointerdown', 'touchstart', 'click', 'focusin', 'input', 'keydown', 'wheel']) {
+    screen.addEventListener(type, () => {
+      if (calcWake.hidden) syncCalculatorStandby();
+    }, {passive: true});
+  }
+  const calcStandbyVisibility = new MutationObserver(syncCalculatorStandby);
+  for (const view of [app, calculatorView, calibrationForm]) {
+    calcStandbyVisibility.observe(view, {attributes: true, attributeFilter: ['hidden']});
+  }
+  document.addEventListener('visibilitychange', syncCalculatorStandby);
+  window.addEventListener('pagehide', () => window.clearTimeout(calcIdleTimer));
+  window.addEventListener('pageshow', syncCalculatorStandby);
+
   function isCalculatorTouch(target) {
-    return mode === 'calc' && calibrationForm.hidden && target.closest?.('#calc, .mode-switch');
+    return mode === 'calc' && calibrationForm.hidden && target.closest?.('#calc, .mode-switch, #calc-wake');
   }
 
   function atelierTouchPolicy(target) {
