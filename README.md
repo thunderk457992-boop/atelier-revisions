@@ -13,7 +13,7 @@ Dans le bandeau de la calculatrice, **AUTO** indique le format d’affichage aut
 
 Pour saisir un calcul scientifique, toucher **MP** dans le bandeau ou activer cette commande au clavier. Le lecteur d’écran la présente comme « MP — Saisir un calcul ». Écrire l’expression et valider avec la touche de retour du clavier iOS. Par exemple, `ln(exp(2)) + sqrt(9)` donne `5`.
 
-Le délai de veille démarre après le premier affichage de la calculatrice allumée. Le cadre devient noir après 10 secondes sans interaction. Toucher deux fois rapidement le cadre noir pour le réveiller. La démonstration continue pendant la veille et l’historique reste accessible au réveil.
+La calculatrice reste allumée à l’ouverture. Le délai de veille s’arme au premier geste dans la zone de calcul ou à l’activation de **MP**, puis le cadre devient noir après 10 secondes d’inactivité. Toucher deux fois rapidement le cadre noir pour le réveiller. La démonstration continue pendant la veille et l’historique reste accessible au réveil.
 
 Pour ajuster la taille du cadre, ouvrir le [calibrage de l’écran](https://chatgpt.com/#revision-calibrage) dans Safari. Cette adresse affiche uniquement le formulaire de calibrage quand Atelier Révisions est actif.
 
