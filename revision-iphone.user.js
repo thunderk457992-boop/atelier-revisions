@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.35
+// @version      1.2.6.36
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.35';
+  const atelierVersion = '1.2.6.36';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -1372,12 +1372,15 @@
   const calcStandbyDelay = 10_000;
   const calcDoubleTapDelay = 450;
   let calcStandbyTimer = null;
+  let calcStandbyFrame = null;
   let firstWakeTap = null;
   let wakeTouch = null;
 
   function clearCalculatorStandby() {
     window.clearTimeout(calcStandbyTimer);
     calcStandbyTimer = null;
+    if (calcStandbyFrame !== null) cancelAnimationFrame(calcStandbyFrame);
+    calcStandbyFrame = null;
     calcWake.hidden = true;
     display.removeAttribute('data-calc-standby');
     firstWakeTap = null;
@@ -1401,8 +1404,18 @@
   }
 
   function syncCalculatorStandby() {
-    if (calculatorIsVisible()) restartCalculatorStandbyTimer();
-    else clearCalculatorStandby();
+    if (!calculatorIsVisible()) {
+      clearCalculatorStandby();
+      return;
+    }
+    if (!calcWake.hidden || calcStandbyTimer !== null || calcStandbyFrame !== null) return;
+    // Laisser le navigateur afficher un cadre allumé avant de compter les 10 secondes.
+    calcStandbyFrame = requestAnimationFrame(() => {
+      calcStandbyFrame = requestAnimationFrame(() => {
+        calcStandbyFrame = null;
+        restartCalculatorStandbyTimer();
+      });
+    });
   }
 
   calcWake.addEventListener('click', event => {
@@ -1413,7 +1426,7 @@
       return;
     }
     clearCalculatorStandby();
-    restartCalculatorStandbyTimer();
+    syncCalculatorStandby();
     if (event.detail === 0) calcEdit.focus({preventScroll: true});
   });
   calcWake.addEventListener('touchstart', ({touches}) => {
@@ -1431,7 +1444,9 @@
     wakeTouch = null;
   }, {passive: true});
   for (const type of ['pointerdown', 'touchstart', 'touchmove', 'touchend', 'click', 'focusin', 'input', 'keydown', 'wheel']) {
-    screen.addEventListener(type, restartCalculatorStandbyTimer, {passive: true});
+    screen.addEventListener(type, () => {
+      if (calcStandbyTimer !== null) restartCalculatorStandbyTimer();
+    }, {passive: true});
   }
   const calcStandbyVisibility = new MutationObserver(syncCalculatorStandby);
   for (const view of [app, calculatorView, calibrationForm]) {
