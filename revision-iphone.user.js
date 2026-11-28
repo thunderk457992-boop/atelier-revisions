@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.17
+// @version      1.2.6.18
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.17';
+  const atelierVersion = '1.2.6.18';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -311,12 +311,11 @@
         color: #314d73; font: 17px/1.12 'Atelier VT323', monospace; }
       #calc-note:empty { display: none; }
       #calc[data-math-demo] { display: flex; flex-direction: column; }
-      #math-demo {
-        display: flex; justify-content: space-between; gap: 5px; color: #314d73;
-        font: 14px/1 'Atelier VT323', monospace; padding: 2px 7px;
+      #math-demo-caption {
+        display: none; margin-inline-end: 7px; color: #314d73;
+        font: 14px/1 'Atelier VT323', monospace;
       }
-      #math-demo-title { flex: none; }
-      #math-demo-caption { text-align: end; }
+      .calc-workspace:has(#expression:placeholder-shown):not(:focus-within) #math-demo-caption:not(:empty) { display: block; }
       #calc[data-math-demo] #math-demo-results {
         flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
       }
@@ -435,10 +434,6 @@
             <span class="calc-battery" aria-hidden="true"></span>
           </nav>
           <section id="calc" class="view" aria-label="Écran des calculs">
-            <div id="math-demo" hidden>
-              <span id="math-demo-title">Démo pédagogique</span>
-              <span id="math-demo-caption"></span>
-            </div>
             <div id="math-demo-results">
               <ol id="math-demo-archive" class="math-demo-operations" role="list" aria-label="Séances précédentes" hidden></ol>
               <div class="calc-current-session">
@@ -448,12 +443,13 @@
                 <div class="calc-workspace">
                   <div class="calc-entry">
                     <input id="expression" type="text" autocomplete="off" spellcheck="false" maxlength="260"
-                      enterkeyhint="done" aria-describedby="calc-note">
+                      enterkeyhint="done" aria-describedby="calc-note" placeholder=" ">
                     <div id="calc-caret-track" aria-hidden="true">
                       <span id="calc-caret-measure"></span><span id="calc-caret" hidden></span>
                     </div>
                   </div>
                   <output id="answer" for="expression" aria-live="polite"></output>
+                  <span id="math-demo-caption"></span>
                   <p class="screen-note" id="calc-note"></p>
                 </div>
               </div>
@@ -750,7 +746,6 @@
     ][row % 5];
   }
 
-  const mathDemoPanel = get('math-demo');
   const mathDemoCaption = get('math-demo-caption');
   const mathDemoResults = get('math-demo-results');
   const mathDemoOperations = get('math-demo-operations');
@@ -800,10 +795,9 @@
   function prepareDemoHistory() {
     demoInitialized = true;
     demoIndex = loadDemoProgress();
-    mathDemoCaption.textContent = mathDemoChapters.get(settings.mathDemoChapter).label;
-    mathDemoCaption.title = mathDemoCaption.textContent;
     mathDemoResults.setAttribute('role', 'region');
     mathDemoResults.setAttribute('aria-label', 'Historique et saisie des calculs');
+    mathDemoResults.setAttribute('aria-description', mathDemoChapters.get(settings.mathDemoChapter).label);
     mathDemoResults.tabIndex = 0;
     mathDemoOperations.hidden = false;
     if (demoIndex === 0) return;
@@ -837,7 +831,6 @@
   }
 
   function syncMathDemo() {
-    mathDemoPanel.hidden = !settings.mathDemoEnabled;
     calculatorView.toggleAttribute('data-math-demo', settings.mathDemoEnabled);
     if (!mathDemoCanRun()) {
       suspendMathDemo();
