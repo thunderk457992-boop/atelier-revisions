@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.20
+// @version      1.2.6.21
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.20';
+  const atelierVersion = '1.2.6.21';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -795,7 +795,7 @@
     expressionCell.textContent = line.slice(0, split);
     const resultCell = document.createElement('span');
     resultCell.className = 'math-demo-result';
-    resultCell.textContent = line.slice(split + 1);
+    resultCell.textContent = line.slice(split + 1).replace(/^= /u, '');
     const item = document.createElement('li');
     item.append(expressionCell, ' ', resultCell);
     return item;
