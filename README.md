@@ -9,7 +9,7 @@ Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose 
 3. Si une copie avait été installée manuellement, remplacer cette copie ou la désactiver si les deux apparaissent dans Userscripts.
 4. Recharger [chatgpt.com](https://chatgpt.com/) et toucher **Révisions**. Le calibrage et l’historique existants sont enregistrés localement sur chatgpt.com.
 
-Dans le bandeau de la calculatrice, **AUTO** indique le format d’affichage automatique. **RAD** est l’unité d’angle par défaut et le bandeau reflète le réglage enregistré. **MP** désigne la présentation mathématique. L’icône de batterie faible est illustrative. **Δi** signale le passage à ChatGPT par balayage. Le calcul en cours et la conversation ouverte restent accessibles après chaque basculement.
+Dans le bandeau de la calculatrice, **AUTO** indique le format d’affichage automatique. **RAD** est l’unité d’angle par défaut et le bandeau reflète le réglage enregistré. **MP** désigne la présentation mathématique. L’icône de batterie faible est illustrative. **IA** repère le mode ChatGPT, accessible par balayage, et **DÉMO** indique que les exercices automatiques sont actifs. Le calcul en cours et la conversation ouverte restent accessibles après chaque basculement.
 
 Pour saisir un calcul scientifique, toucher **MP** dans le bandeau ou activer cette commande au clavier. Le lecteur d’écran la présente comme « MP — Saisir un calcul ». Écrire l’expression et valider avec la touche de retour du clavier iOS. Par exemple, `ln(exp(2)) + sqrt(9)` donne `5`.
 
@@ -21,11 +21,13 @@ Dans la zone de contenu, balayer vers la gauche pour ouvrir ChatGPT et vers la d
 
 ## Démonstration mathématique
 
-La calculatrice ouvre la **Démo pédagogique** par défaut. Au lancement, le curseur carré marque la ligne de saisie vide. Après 10 secondes au premier plan, l’expression s’écrit caractère par caractère et le curseur avance avec elle. Le résultat s’affiche ensuite à droite sur la ligne suivante, puis le curseur passe sous le pointillé. Une nouvelle expression commence toutes les 120 secondes.
+La calculatrice ouvre la **Démo pédagogique** par défaut. Au lancement, le curseur noir rectangulaire marque la ligne de saisie vide. Après 10 secondes au premier plan, l’expression s’écrit caractère par caractère et le curseur avance avec elle. Le résultat s’affiche ensuite à droite sur la ligne suivante, puis le curseur passe sous le pointillé. Une nouvelle expression commence toutes les 120 secondes.
 
 Chaque série compte 30 opérations. La suivante commence automatiquement et les résultats précédents restent accessibles en remontant la liste. Après rechargement, la séance commence sur une ligne vide et les 120 derniers calculs du chapitre restent consultables au-dessus si le navigateur autorise le stockage local.
 
 Les huit chapitres proposent quatre séries chacun. Le chapitre par défaut combine logarithmes, exponentielles, fractions, puissances et racines carrées. Les préférences déjà mémorisées pour le chapitre et l’activation sont conservées. Les angles des exercices de trigonométrie sont exprimés en radians.
+
+[Audit graphique et captures à 320 × 240 pixels](captures/1.2.6.42/audit.md)
 
 ## Mode lecture ChatGPT
 

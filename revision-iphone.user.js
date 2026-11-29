@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.41
+// @version      1.2.6.42
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,10 +20,11 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.41';
+  const atelierVersion = '1.2.6.42';
   const logicalWidth = 320;
   const logicalHeight = 240;
-  const caretSize = 10;
+  const caretWidth = 9;
+  const caretHeight = 14;
   const target = { width: 57, height: 43 };
   const defaults = { width: 342, height: 258, unit: 'RAD', history: [], mathDemoEnabled: true, mathDemoChapter: 'logarithmes' };
   const storageKey = 'atelier-revisions-iphone.v1';
@@ -260,7 +261,7 @@
         --screen-bar: 32px;
         --chat-bar: 32px;
       }
-      #display[data-screen="calc"] #screen { --screen-bar: 20px; }
+      #display[data-screen="calc"] #screen { --screen-bar: 26px; }
       #screen button { min-height: 27px; padding: 2px 7px; font-size: 12px; border-radius: 5px; }
       .view, .overlay-panel {
         position: absolute; inset: var(--screen-bar) 0 0; overflow: auto; overscroll-behavior: contain;
@@ -275,9 +276,9 @@
       }
       #calc-wake:focus-visible { outline-color: #fff; outline-offset: -4px; }
       #calc {
-        --calc-gutter: 5px;
-        --calc-ink: #0b0b0b;
-        background: #fff; color: var(--calc-ink); font: 20px/20px 'Atelier VT323', monospace;
+        --calc-gutter: 7px;
+        --calc-ink: #152434;
+        background: #f6f9fc; color: var(--calc-ink); font: 22px/22px 'Atelier VT323', monospace;
       }
       .calc-status, .calc-signature { display: none; white-space: nowrap; }
       .calc-expression-label {
@@ -297,8 +298,8 @@
       .calc-entry { position: relative; flex: 1 1 0; min-width: 0;
         --text-inset: var(--calc-gutter); font: inherit; }
       #expression {
-        display: block; width: 100%; min-height: 20px; padding: 0 var(--text-inset);
-        padding-right: calc(var(--text-inset) + ${caretSize}px);
+        display: block; width: 100%; min-height: 22px; padding: 0 var(--text-inset);
+        padding-right: calc(var(--text-inset) + ${caretWidth}px);
         border: 0; border-radius: 0;
         -webkit-appearance: none; appearance: none;
         background: transparent; color: inherit; font: inherit; direction: ltr;
@@ -313,7 +314,7 @@
         position: absolute; top: 50%; transform: translateY(-50%);
       }
       #calc-caret, .math-demo-caret {
-        width: ${caretSize}px; height: ${caretSize}px; background: #000;
+        width: ${caretWidth}px; height: ${caretHeight}px; background: #000;
         animation: calc-caret-blink 1s step-end infinite;
       }
       @keyframes calc-caret-blink {
@@ -339,41 +340,42 @@
         -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
       }
       .mode-switch, .chat-controls, .overlay-panel, .camera-feedback, #camera-preview { touch-action: manipulation; }
+      .calc-current-session { padding-block-start: 4px; }
       #calc[data-math-demo] .calc-current-session { min-height: 100%; }
       .math-demo-operations {
         list-style: none; margin: 0; padding: 0 var(--calc-gutter);
       }
       .math-demo-operations li {
-        padding: 1px 0 3px; overflow-wrap: anywhere;
-        background: repeating-linear-gradient(to right, #69717d 0 1px, transparent 1px 4px)
+        padding: 2px 0 5px; overflow-wrap: anywhere;
+        background: repeating-linear-gradient(to right, #8795a1 0 2px, transparent 2px 6px)
           left bottom / 100% 1px no-repeat;
       }
       .math-demo-operation, .math-demo-result { display: block; }
       .math-demo-operation { text-align: left; }
-      .math-demo-result { text-align: right; }
+      .math-demo-result { margin-block-start: 1px; text-align: right; }
       #math-demo-typing {
-        position: relative; padding: 1px var(--calc-gutter) 2px;
+        position: relative; padding: 2px var(--calc-gutter);
         white-space: pre-wrap; overflow-wrap: anywhere;
       }
       .math-demo-caret { position: absolute; pointer-events: none; }
-      .math-demo-anchor { display: inline-block; width: ${caretSize}px; height: .85em; }
+      .math-demo-anchor { display: inline-block; width: ${caretWidth}px; height: .85em; }
       .calc-current-session:focus-within .math-demo-caret { visibility: hidden; }
       .math-source-mark { position: absolute; clip-path: inset(50%); }
       .math-fraction {
         display: inline-grid; grid-template-columns: max-content; vertical-align: middle;
-        min-width: 1em; font-size: .75em; line-height: 1; text-align: center;
+        min-width: 1em; font-size: .8em; line-height: 1; text-align: center;
       }
-      .math-fraction > span:first-child { border-bottom: 1px solid currentColor; padding: 0 2px 1px; }
-      .math-fraction > span:last-child { padding-top: 1px; }
-      .math-power { font-size: .75em; line-height: 1; vertical-align: .48em; }
-      .math-radical { display: inline-grid; grid-template-columns: .5em auto; white-space: nowrap; }
+      .math-fraction > span:first-child { border-bottom: 1px solid currentColor; padding: 0 3px 1px; }
+      .math-fraction > span:last-child { padding: 1px 3px 0; }
+      .math-power { font-size: .76em; line-height: 1; vertical-align: .42em; padding-inline-start: 1px; }
+      .math-radical { display: inline-grid; grid-template-columns: .55em auto; white-space: nowrap; }
       .math-radical-sign { position: relative; color: transparent; }
       .math-radical-sign::after {
         content: ""; position: absolute; inset: 0; background: var(--calc-ink);
         clip-path: polygon(0 58%, 22% 49%, 44% 76%, 79% 0, 100% 0, 100% 1px, 88% 1px,
           52% 100%, 41% 100%, 18% 58%, 0 66%);
       }
-      .math-radicand { border-top: 1px solid currentColor; padding-inline: 1px; }
+      .math-radicand { border-top: 1px solid currentColor; padding-inline: 2px 3px; }
       #math-demo-typing:not([hidden]) ~ .calc-workspace:not(:focus-within) #calc-caret { visibility: hidden; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
       #chat-layout {
@@ -433,19 +435,21 @@
       #screen-menu-toggle { margin-inline-start: auto; }
       #display[data-screen="chat"] .mode-switch { display: none; }
       #display[data-screen="calc"] .mode-switch {
-        align-items: center; gap: 5px; padding: 1px 5px 0;
-        background: #3d4146; color: #fff; font: 15px/15px 'Atelier VT323', monospace;
+        align-items: center; gap: 6px; padding: 0 6px;
+        border-bottom: 1px solid #566f81;
+        background: #263b49; color: #f7fafc; font: 17px/18px 'Atelier VT323', monospace;
       }
       #display:not([data-screen="camera"]) .mode-switch [data-mode],
       #display[data-screen="calc"] #screen-menu-toggle { display: none; }
-      #display[data-screen="calc"] .calc-status { display: flex; gap: 7px; }
+      #display[data-screen="calc"] .calc-status { display: flex; gap: 6px; }
       #screen #calc-edit {
         min-height: 0; margin: -2px -3px; padding: 2px 3px; border: 0; border-radius: 0;
         -webkit-appearance: none; appearance: none; background: transparent; color: inherit; font: inherit;
       }
       #display[data-screen="calc"] .calc-signature {
-        display: flex; align-items: center; gap: 4px; margin-inline-start: auto;
-        color: #e6edf7; font-size: 12.5px; line-height: 1;
+        display: flex; align-items: center; gap: 6px; margin-inline-start: auto;
+        padding-inline-start: 8px; border-inline-start: 1px solid #566f81;
+        font-size: 15px; line-height: 16px;
       }
       .calc-mode-indicator { color: #c0ecff; }
       .calc-demo-indicator { color: #e3efc6; }
@@ -496,9 +500,8 @@
             <button type="button" data-mode="chat" aria-pressed="false" aria-label="ChatGPT" title="Ouvrir ChatGPT">IA</button>
             <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
             <div class="calc-signature">
-              <span title="Atelier Révisions">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-              <span class="calc-mode-indicator" title="Balayer vers la gauche pour ouvrir ChatGPT">&nbsp;&nbsp;</span>
-              <span class="calc-demo-indicator" title="Démonstration active" ${settings.mathDemoEnabled ? '' : 'hidden'}>&nbsp;&nbsp;&nbsp;&nbsp;</span>
+              <span class="calc-mode-indicator" title="Balayer vers la gauche pour ouvrir ChatGPT">IA</span>
+              <span class="calc-demo-indicator" title="Démonstration active" ${settings.mathDemoEnabled ? '' : 'hidden'}>DÉMO</span>
             </div>
             <span class="calc-battery" aria-hidden="true"></span>
           </nav>
@@ -648,7 +651,7 @@
     if (visible) {
       caretMeasure.textContent = expression.value.slice(0, start);
       const column = caretMeasure.offsetWidth;
-      const limit = Math.max(0, caretTrack.clientWidth - caretSize);
+      const limit = Math.max(0, caretTrack.clientWidth - caretWidth);
       if (shadow.activeElement !== expression) {
         // Les touches tactiles déplacent la sélection sans ouvrir le clavier iOS.
         const offset = column - expression.scrollLeft;
@@ -1021,7 +1024,7 @@
       appendDemoMath(mathDemoTyped, characters.slice(0, position + 1).join(''), mathDemoAnchor);
       mathDemoTyping.hidden = false;
       mathDemoCaret.style.left = `${mathDemoAnchor.offsetLeft}px`;
-      mathDemoCaret.style.top = `${mathDemoAnchor.offsetTop + (mathDemoAnchor.offsetHeight - caretSize) / 2}px`;
+      mathDemoCaret.style.top = `${mathDemoAnchor.offsetTop + (mathDemoAnchor.offsetHeight - caretHeight) / 2}px`;
       demoTyping.position++;
       demoTypingTimer = window.setTimeout(advanceDemoTyping, mathDemoCharacterDelay);
     }
