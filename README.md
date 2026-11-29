@@ -47,4 +47,6 @@ La caméra native du menu **+** et **Menu → Appareil photo iOS (plein écran)*
 
 ## Publier une version
 
+Lancer les tests de veille et de réveil avec `node --test tests/veille-reveil.test.cjs` (Node.js 22 ou ultérieur).
+
 Augmenter `@version` dans les deux fichiers, garder leurs blocs de métadonnées identiques et publier les deux fichiers ensemble sur `main`. Les deux URLs restent stables pour les copies déjà installées.
