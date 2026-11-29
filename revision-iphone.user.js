@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.39
+// @version      1.2.6.40
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.39';
+  const atelierVersion = '1.2.6.40';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretSize = 10;
@@ -1402,7 +1402,7 @@
     cancelCalculatorStandbyCountdown();
     const countdown = {frame: null, timer: null};
     calcStandbyCountdown = countdown;
-    // Donner au navigateur une image pour afficher la calculatrice après le swipe.
+    // Donner au navigateur une image pour afficher la calculatrice.
     countdown.frame = requestAnimationFrame(() => {
       if (calcStandbyCountdown !== countdown) return;
       countdown.frame = requestAnimationFrame(() => {
@@ -1455,6 +1455,7 @@
       return;
     }
     clearCalculatorStandby();
+    armCalculatorStandby();
     if (event.detail === 0) calcEdit.focus({preventScroll: true});
   });
   calcWake.addEventListener('touchstart', ({touches}) => {
