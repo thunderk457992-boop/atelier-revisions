@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.42
+// @version      1.2.6.43
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.42';
+  const atelierVersion = '1.2.6.43';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretWidth = 9;
@@ -500,8 +500,7 @@
             <button type="button" data-mode="chat" aria-pressed="false" aria-label="ChatGPT" title="Ouvrir ChatGPT">IA</button>
             <button type="button" id="screen-menu-toggle" aria-controls="screen-menu" aria-expanded="false">Menu</button>
             <div class="calc-signature">
-              <span class="calc-mode-indicator" title="Balayer vers la gauche pour ouvrir ChatGPT">IA</span>
-              <span class="calc-demo-indicator" title="Démonstration active" ${settings.mathDemoEnabled ? '' : 'hidden'}>DÉMO</span>
+              <span class="calc-mode-indicator" title="Balayer vers la gauche pour ouvrir ChatGPT">&nbsp;</span>
             </div>
             <span class="calc-battery" aria-hidden="true"></span>
           </nav>
