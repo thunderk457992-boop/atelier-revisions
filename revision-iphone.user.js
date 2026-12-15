@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.46
+// @version      1.2.6.47
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,7 +20,7 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.46';
+  const atelierVersion = '1.2.6.47';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretWidth = 9;
@@ -392,7 +392,7 @@
       #math-demo-typing:not([hidden]) ~ .calc-workspace:not(:focus-within) #calc-caret { visibility: hidden; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
       #chat-layout {
-        position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+        position: absolute; top: 0; right: 0; bottom: 19px; left: 0;
         display: grid; grid-template-rows: minmax(0, 1fr) var(--chat-bar);
       }
       #chat-layout[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
@@ -486,7 +486,7 @@
       .panel p { margin: 0 0 8px; }
       .error { color: #852e18; margin: 6px 0 0; }
       .overlay-panel { z-index: 4; padding: 7px; background: #f7faf2; color: #183027; overscroll-behavior: none; }
-      #display[data-screen="chat"] .overlay-panel:not([data-standalone]) { inset: 0 0 var(--chat-bar); }
+      #display[data-screen="chat"] .overlay-panel:not([data-standalone]) { inset: 0 0 calc(var(--chat-bar) + 19px); }
       .overlay-panel p { font-size: 12px; }
       .overlay-panel .toolbar { margin-top: 6px; }
       #atelier-version { margin: 0 0 5px; font-weight: 600; }
