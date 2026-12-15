@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.45
+// @version      1.2.6.46
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,13 +20,13 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.45';
+  const atelierVersion = '1.2.6.46';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretWidth = 9;
   const caretHeight = 14;
-  const target = { width: 57, height: 43 };
-  const defaults = { width: 342, height: 258, unit: 'RAD', history: [], mathDemoEnabled: true, mathDemoChapter: 'logarithmes' };
+  const target = { width: 68, height: 51 };
+  const defaults = { width: 408, height: 306, displaySizing: 2, targetWidth: 68, offsetX: 0, offsetY: 0, unit: 'RAD', history: [], mathDemoEnabled: true, mathDemoChapter: 'logarithmes' };
   const storageKey = 'atelier-revisions-iphone.v1';
   const activeAttribute = 'data-atelier-revisions-active';
   const shortcut = '#revision';
@@ -52,8 +52,14 @@
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey)) ?? {};
       return {
-        width: within(saved.width, 80, 1200) ? saved.width : defaults.width,
-        height: within(saved.height, 80, 1200) ? saved.height : defaults.height,
+        width: within(saved.width, 80, 1600)
+          ? saved.width * (saved.displaySizing === 2 ? 1 : target.width / 57) : defaults.width,
+        height: within(saved.width, 80, 1200)
+          ? saved.width * (saved.displaySizing === 2 ? 1 : target.width / 57) * logicalHeight / logicalWidth : defaults.height,
+        displaySizing: 2,
+        targetWidth: saved.displaySizing === 2 && within(saved.targetWidth, 20, 200) ? saved.targetWidth : target.width,
+        offsetX: within(saved.offsetX, -1200, 1200) ? saved.offsetX : 0,
+        offsetY: within(saved.offsetY, 0, 1200) ? saved.offsetY : 0,
         unit: saved.unit === 'DEG' ? 'DEG' : defaults.unit,
         history: Array.isArray(saved.history) ? saved.history.filter(row =>
           row && typeof row.expression === 'string' && Number.isFinite(row.value)).slice(0, 60) : [],
@@ -73,6 +79,8 @@
       // Le mode Révisions continue avec les réglages en mémoire.
     }
   }
+
+  savePreferences();
 
   const constants = new Map([['pi', Math.PI], ['π', Math.PI], ['e', Math.E]]);
   const trigInput = value => settings.unit === 'DEG' ? value * Math.PI / 180 : value;
@@ -588,16 +596,22 @@
           </section>
           <form id="calibration-panel" class="panel overlay-panel" aria-label="Calibrage de l’écran" hidden>
             <h2 id="calibration-title" hidden>Calibrage de l’écran</h2>
-            <p>Au zoom normal, mesurez les bords du cadre à la règle. Indiquez les mesures en millimètres pour obtenir 57 × 43 mm.</p>
+            <p>Au zoom normal, mesurez les bords du cadre à la règle. Indiquez les mesures réelles en millimètres. La cible initiale est de 68 × 51 mm, au ratio 4:3. Si l’espace Safari est insuffisant, le cadre est réduit uniformément.</p>
             <div class="field-row">
-              <label>Largeur mesurée (mm)<input class="field" name="width" inputmode="decimal" required placeholder="57"></label>
-              <label>Hauteur mesurée (mm)<input class="field" name="height" inputmode="decimal" required placeholder="43"></label>
+              <label>Largeur mesurée (mm)<input class="field" name="width" inputmode="decimal" required placeholder="68"></label>
+              <label>Hauteur mesurée (mm)<input class="field" name="height" inputmode="decimal" required placeholder="51"></label>
             </div>
             <div class="toolbar">
               <button class="primary" type="submit">Appliquer</button>
               <button id="calibration-close" type="button">Fermer</button>
               <button id="reset-size" type="button">Réinitialiser</button>
             </div>
+            <div class="field-row">
+              <label>Largeur cible (mm)<input class="field" name="targetWidth" inputmode="decimal" required></label>
+              <label>Décalage horizontal (px)<input class="field" name="offsetX" inputmode="decimal" required></label>
+              <label>Décalage vers le bas (px)<input class="field" name="offsetY" inputmode="decimal" required></label>
+            </div>
+            <p>La hauteur cible vaut ¾ de la largeur. Les décalages sont limités à l’espace visible. Pour déplacer seulement le cadre, indiquez aussi ses dimensions mesurées.</p>
             <p id="calibration-error" class="error" role="status" hidden></p>
           </form>
           <button id="calc-wake" type="button" aria-label="Réveiller l’écran de la calculatrice" hidden></button>
@@ -692,11 +706,26 @@
     const style = getComputedStyle(app);
     const availableWidth = app.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     const availableHeight = app.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    const visibleWidth = Math.max(1, Math.min(settings.width, availableWidth));
-    const visibleHeight = Math.max(1, Math.min(settings.height, availableHeight));
-    display.style.width = `${visibleWidth}px`;
-    display.style.height = `${visibleHeight}px`;
-    screen.style.transform = `scale(${visibleWidth / logicalWidth}, ${visibleHeight / logicalHeight})`;
+    const layout = displayLayout(settings, availableWidth, availableHeight);
+    display.style.width = `${layout.width}px`;
+    display.style.height = `${layout.height}px`;
+    display.style.marginLeft = `${layout.left}px`;
+    display.style.marginRight = '0';
+    display.style.marginTop = `${layout.top}px`;
+    screen.style.transform = `scale(${layout.scale})`;
+  }
+
+  function displayLayout(preferences, availableWidth, availableHeight) {
+    const width = Math.max(1, availableWidth);
+    const height = Math.max(1, availableHeight);
+    const scale = Math.min(preferences.width / logicalWidth, width / logicalWidth, height / logicalHeight);
+    const visibleWidth = logicalWidth * scale;
+    const visibleHeight = logicalHeight * scale;
+    return {
+      scale, width: visibleWidth, height: visibleHeight,
+      left: Math.max(0, Math.min(width - visibleWidth, (width - visibleWidth) / 2 + preferences.offsetX)),
+      top: Math.max(0, Math.min(height - visibleHeight, preferences.offsetY)),
+    };
   }
 
   function queueResize() {
@@ -2358,6 +2387,9 @@
     setScreenMenu(false);
     const {width, height} = display.getBoundingClientRect();
     calibrationSample = {width, height};
+    calibrationForm.elements.namedItem('targetWidth').value = settings.targetWidth;
+    calibrationForm.elements.namedItem('offsetX').value = settings.offsetX;
+    calibrationForm.elements.namedItem('offsetY').value = settings.offsetY;
     calibrationForm.toggleAttribute('data-standalone', standalone);
     screen.toggleAttribute('data-calibration-only', standalone);
     get('calibration-title').hidden = !standalone;
@@ -2381,14 +2413,27 @@
     if (!calibrationSample) return;
     const data = new FormData(calibrationForm);
     const read = key => Number(data.get(key).trim().replace(',', '.'));
-    const width = Math.round(calibrationSample.width * target.width / read('width'));
-    const height = Math.round(calibrationSample.height * target.height / read('height'));
-    if (!within(width, 80, 1200) || !within(height, 80, 1200)) {
-      showMessage('calibration-error', 'Vérifiez les deux mesures en millimètres.');
+    const measuredWidth = read('width');
+    const measuredHeight = read('height');
+    const targetWidth = read('targetWidth');
+    const offsetX = read('offsetX');
+    const offsetY = read('offsetY');
+    if (!within(measuredWidth, 1, 1000) || !within(measuredHeight, 1, 1000) ||
+        !within(targetWidth, 20, 200) || !within(offsetX, -1200, 1200) || !within(offsetY, 0, 1200)) {
+      showMessage('calibration-error', 'Vérifiez les mesures, la cible et les décalages.');
+      return;
+    }
+    const pixelsPerMillimeter = (calibrationSample.width / measuredWidth + calibrationSample.height / measuredHeight) / 2;
+    const width = pixelsPerMillimeter * targetWidth;
+    if (!within(width, 80, 1600)) {
+      showMessage('calibration-error', 'La taille calculée est hors limites. Vérifiez les mesures.');
       return;
     }
     settings.width = width;
-    settings.height = height;
+    settings.height = width * logicalHeight / logicalWidth;
+    settings.targetWidth = targetWidth;
+    settings.offsetX = offsetX;
+    settings.offsetY = offsetY;
     savePreferences();
     closeCalibration();
     resize();
@@ -2397,6 +2442,9 @@
   get('reset-size').addEventListener('click', () => {
     settings.width = defaults.width;
     settings.height = defaults.height;
+    settings.targetWidth = defaults.targetWidth;
+    settings.offsetX = defaults.offsetX;
+    settings.offsetY = defaults.offsetY;
     savePreferences();
     closeCalibration();
     resize();

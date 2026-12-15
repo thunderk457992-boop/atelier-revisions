@@ -1,6 +1,6 @@
 # Atelier Révisions
 
-Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose un écran logique de 320 × 240 pixels, calibrable à 57 × 43 mm, des calculs scientifiques et une démonstration mathématique. Le mode ChatGPT utilise le site et la session Safari. Il comprend un aperçu caméra et peut transmettre la photo à sa résolution de capture au sélecteur de fichiers de ChatGPT.
+Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose un écran logique de 320 × 240 pixels, calibrable à 68 × 51 mm, des calculs scientifiques et une démonstration mathématique. Le mode ChatGPT utilise le site et la session Safari. Il comprend un aperçu caméra et peut transmettre la photo à sa résolution de capture au sélecteur de fichiers de ChatGPT.
 
 ## Installation sur iPhone
 
@@ -52,3 +52,5 @@ La caméra native du menu **+** et **Menu → Appareil photo iOS (plein écran)*
 Lancer les tests de veille et de réveil avec `node --test tests/veille-reveil.test.cjs` (Node.js 22 ou ultérieur).
 
 Augmenter `@version` dans les deux fichiers, garder leurs blocs de métadonnées identiques et publier les deux fichiers ensemble sur `main`. Les deux URLs restent stables pour les copies déjà installées.
+
+Le cadre utilise une échelle uniforme au ratio 4:3. Les anciens calibrages sont agrandis une seule fois à partir de leur largeur, puis ajustables depuis le calibrage. Une cible de largeur personnalisée détermine automatiquement la hauteur aux trois quarts. Les décalages horizontal et vertical sont exprimés en pixels CSS et limités à l’espace visible. Si Safari offre moins de place, notamment avec le clavier ouvert, l’ensemble du cadre est réduit uniformément.
