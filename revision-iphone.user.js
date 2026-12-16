@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atelier Révisions
 // @namespace    local.atelier-revisions-iphone
-// @version      1.2.6.47
+// @version      1.2.6.48
 // @description  Calculatrice de révision et mode ChatGPT pour Safari sur iPhone.
 // @match        https://chatgpt.com/*
 // @run-at       document-end
@@ -20,13 +20,26 @@
   const tag = 'atelier-revisions-iphone';
   if (document.querySelector(tag)) return;
 
-  const atelierVersion = '1.2.6.47';
+  const atelierVersion = '1.2.6.48';
   const logicalWidth = 320;
   const logicalHeight = 240;
   const caretWidth = 9;
   const caretHeight = 14;
-  const target = { width: 68, height: 51 };
-  const defaults = { width: 408, height: 306, displaySizing: 2, targetWidth: 68, offsetX: 0, offsetY: 0, unit: 'RAD', history: [], mathDemoEnabled: true, mathDemoChapter: 'logarithmes' };
+  // Cible physique d’origine : 57 × 43 mm. L’échelle uniforme 4:3 donne 57 × 42,75 mm.
+  const target = { width: 57, height: 43 };
+  // iPhone 17 : 460 ppi à @3x, soit 460 / 3 / 25,4 ≈ 6,04 pixels CSS par millimètre.
+  const referencePixelsPerMillimeter = 460 / 3 / 25.4;
+  const displaySizingVersion = 3;
+  const defaultWidth = Math.round(target.width * referencePixelsPerMillimeter);
+  // Réglages des versions 1.2.6.46 et 1.2.6.47 (cible 68 × 51 mm, largeur par défaut 408 px).
+  const legacyLarge = { targetWidth: 68, width: 408 };
+  // Largeur par défaut des versions 1.2.6.45 et antérieures (cible 57 mm).
+  const legacyDefaultWidth = 342;
+  const defaults = {
+    width: defaultWidth, height: defaultWidth * logicalHeight / logicalWidth, displaySizing: displaySizingVersion,
+    targetWidth: target.width, offsetX: 0, offsetY: 0, unit: 'RAD', history: [], mathDemoEnabled: true,
+    mathDemoChapter: 'logarithmes',
+  };
   const storageKey = 'atelier-revisions-iphone.v1';
   const activeAttribute = 'data-atelier-revisions-active';
   const shortcut = '#revision';
@@ -48,18 +61,66 @@
     ['second-degre', {label: 'Équations du second degré', operation: quadraticDemo}],
   ]);
 
+  function migrateDisplaySize(saved) {
+    const fallback = { width: defaults.width, targetWidth: defaults.targetWidth };
+    if (!within(saved.width, 80, 1600)) return fallback;
+    const customTarget = within(saved.targetWidth, 20, 200) ? saved.targetWidth : null;
+    if (saved.displaySizing === displaySizingVersion) return { width: saved.width, targetWidth: customTarget ?? target.width };
+    if (saved.displaySizing === 2) {
+      // 1.2.6.46–1.2.6.47 : la largeur correspond à la cible enregistrée (68 mm par défaut).
+      const previousTarget = customTarget ?? legacyLarge.targetWidth;
+      if (previousTarget !== legacyLarge.targetWidth) return { width: saved.width, targetWidth: previousTarget };
+      if (Math.abs(saved.width - legacyLarge.width) < 0.5) return fallback;
+      return { width: saved.width * target.width / legacyLarge.targetWidth, targetWidth: target.width };
+    }
+    // 1.2.6.45 et antérieures : largeur déjà calibrée pour 57 mm, hauteur recalculée au ratio 4:3.
+    if (Math.abs(saved.width - legacyDefaultWidth) < 0.5) return fallback;
+    return { width: saved.width, targetWidth: target.width };
+  }
+
+  // La taille du cadre au format 57 mm est enregistrée à part. La clé principale garde la taille
+  // telle que les versions 1.2.6.47 et antérieures l’ont écrite, ce qui permet d’y revenir sans perte.
+  const displayStorageKey = 'atelier-revisions-iphone.display.v3';
+  const legacySizeFields = ['width', 'height', 'displaySizing', 'targetWidth', 'offsetX', 'offsetY'];
+  const pickLegacySize = saved => Object.fromEntries(legacySizeFields
+    .filter(key => saved?.[key] !== undefined).map(key => [key, saved[key]]));
+  // Deux tailles enregistrées sont équivalentes si elles donnent le même cadre une fois migrées.
+  function sameLegacySize(a, b) {
+    const effective = saved => ({...migrateDisplaySize(saved ?? {}),
+      offsetX: within(saved?.offsetX, -1200, 1200) ? saved.offsetX : 0,
+      offsetY: within(saved?.offsetY, 0, 1200) ? saved.offsetY : 0});
+    const x = effective(a);
+    const y = effective(b);
+    return Math.abs(x.width - y.width) < 0.01 && x.targetWidth === y.targetWidth &&
+      x.offsetX === y.offsetX && x.offsetY === y.offsetY;
+  }
+  let legacySize = {};
+
+  function readStored(key) {
+    try {
+      const value = JSON.parse(localStorage.getItem(key));
+      return value && typeof value === 'object' ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
   function loadPreferences() {
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey)) ?? {};
+      const saved = readStored(storageKey) ?? {};
+      legacySize = pickLegacySize(saved);
+      // Si une version antérieure a modifié sa taille depuis, la migration repart de cette taille.
+      const display = readStored(displayStorageKey);
+      const sizing = display?.displaySizing === displaySizingVersion && sameLegacySize(display.source, saved)
+        ? display : saved;
+      const size = migrateDisplaySize(sizing);
       return {
-        width: within(saved.width, 80, 1600)
-          ? saved.width * (saved.displaySizing === 2 ? 1 : target.width / 57) : defaults.width,
-        height: within(saved.width, 80, 1200)
-          ? saved.width * (saved.displaySizing === 2 ? 1 : target.width / 57) * logicalHeight / logicalWidth : defaults.height,
-        displaySizing: 2,
-        targetWidth: saved.displaySizing === 2 && within(saved.targetWidth, 20, 200) ? saved.targetWidth : target.width,
-        offsetX: within(saved.offsetX, -1200, 1200) ? saved.offsetX : 0,
-        offsetY: within(saved.offsetY, 0, 1200) ? saved.offsetY : 0,
+        width: size.width,
+        height: size.width * logicalHeight / logicalWidth,
+        displaySizing: displaySizingVersion,
+        targetWidth: size.targetWidth,
+        offsetX: within(sizing.offsetX, -1200, 1200) ? sizing.offsetX : 0,
+        offsetY: within(sizing.offsetY, 0, 1200) ? sizing.offsetY : 0,
         unit: saved.unit === 'DEG' ? 'DEG' : defaults.unit,
         history: Array.isArray(saved.history) ? saved.history.filter(row =>
           row && typeof row.expression === 'string' && Number.isFinite(row.value)).slice(0, 60) : [],
@@ -73,8 +134,16 @@
 
   const settings = loadPreferences();
   function savePreferences() {
+    const {width, height, displaySizing, targetWidth, offsetX, offsetY, ...shared} = settings;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({...settings, mathDemoOptedOut: !settings.mathDemoEnabled}));
+      localStorage.setItem(displayStorageKey, JSON.stringify(
+        {width, height, displaySizing, targetWidth, offsetX, offsetY, source: legacySize}));
+    } catch {
+      // Le mode Révisions continue avec les réglages en mémoire.
+    }
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(
+        {...shared, ...legacySize, mathDemoOptedOut: !settings.mathDemoEnabled}));
     } catch {
       // Le mode Révisions continue avec les réglages en mémoire.
     }
@@ -273,7 +342,9 @@
       #screen {
         position: absolute; top: 0; left: 0; width: 320px; height: 240px; transform-origin: top left;
         --screen-bar: 32px;
-        --chat-bar: 32px;
+        /* À 57 mm, 38 px logiques gardent la hauteur physique de la barre ChatGPT de la 1.2.6.47. */
+        --chat-bar: 38px;
+        --chat-lift: 19px;
       }
       #display[data-screen="calc"] #screen { --screen-bar: 26px; }
       #screen button { min-height: 27px; padding: 2px 7px; font-size: 12px; border-radius: 5px; }
@@ -392,7 +463,7 @@
       #math-demo-typing:not([hidden]) ~ .calc-workspace:not(:focus-within) #calc-caret { visibility: hidden; }
       .screen-note { margin: 8px 0 0; color: #c2dbbd; font-size: 13px; }
       #chat-layout {
-        position: absolute; top: 0; right: 0; bottom: 19px; left: 0;
+        position: absolute; top: 0; right: 0; bottom: var(--chat-lift); left: 0;
         display: grid; grid-template-rows: minmax(0, 1fr) var(--chat-bar);
       }
       #chat-layout[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
@@ -486,7 +557,7 @@
       .panel p { margin: 0 0 8px; }
       .error { color: #852e18; margin: 6px 0 0; }
       .overlay-panel { z-index: 4; padding: 7px; background: #f7faf2; color: #183027; overscroll-behavior: none; }
-      #display[data-screen="chat"] .overlay-panel:not([data-standalone]) { inset: 0 0 calc(var(--chat-bar) + 19px); }
+      #display[data-screen="chat"] .overlay-panel:not([data-standalone]) { inset: 0 0 calc(var(--chat-bar) + var(--chat-lift)); }
       .overlay-panel p { font-size: 12px; }
       .overlay-panel .toolbar { margin-top: 6px; }
       #atelier-version { margin: 0 0 5px; font-weight: 600; }
@@ -596,10 +667,10 @@
           </section>
           <form id="calibration-panel" class="panel overlay-panel" aria-label="Calibrage de l’écran" hidden>
             <h2 id="calibration-title" hidden>Calibrage de l’écran</h2>
-            <p>Au zoom normal, mesurez les bords du cadre à la règle. Indiquez les mesures réelles en millimètres. La cible initiale est de 68 × 51 mm, au ratio 4:3. Si l’espace Safari est insuffisant, le cadre est réduit uniformément.</p>
+            <p>Au zoom normal, mesurez les bords du cadre à la règle. Indiquez les mesures réelles en millimètres. La cible initiale est de 57 × 43 mm, au ratio 4:3. Si l’espace Safari est insuffisant, le cadre est réduit uniformément.</p>
             <div class="field-row">
-              <label>Largeur mesurée (mm)<input class="field" name="width" inputmode="decimal" required placeholder="68"></label>
-              <label>Hauteur mesurée (mm)<input class="field" name="height" inputmode="decimal" required placeholder="51"></label>
+              <label>Largeur mesurée (mm)<input class="field" name="width" inputmode="decimal" required placeholder="57"></label>
+              <label>Hauteur mesurée (mm)<input class="field" name="height" inputmode="decimal" required placeholder="43"></label>
             </div>
             <div class="toolbar">
               <button class="primary" type="submit">Appliquer</button>

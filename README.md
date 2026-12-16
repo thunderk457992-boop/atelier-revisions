@@ -1,6 +1,6 @@
 # Atelier Révisions
 
-Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose un écran logique de 320 × 240 pixels, calibrable à 68 × 51 mm, des calculs scientifiques et une démonstration mathématique. Le mode ChatGPT utilise le site et la session Safari. Il comprend un aperçu caméra et peut transmettre la photo à sa résolution de capture au sélecteur de fichiers de ChatGPT.
+Atelier Révisions est un script Userscripts pour Safari sur iPhone. Il propose un écran logique de 320 × 240 pixels, calibrable à 57 × 43 mm, des calculs scientifiques et une démonstration mathématique. Le mode ChatGPT utilise le site et la session Safari. Il comprend un aperçu caméra et peut transmettre la photo à sa résolution de capture au sélecteur de fichiers de ChatGPT.
 
 ## Installation sur iPhone
 
@@ -49,8 +49,12 @@ La caméra native du menu **+** et **Menu → Appareil photo iOS (plein écran)*
 
 ## Publier une version
 
-Lancer les tests de veille et de réveil avec `node --test tests/veille-reveil.test.cjs` (Node.js 22 ou ultérieur).
+Lancer les tests de veille, de réveil et de calibrage avec `node --test tests/*.test.cjs` (Node.js 22 ou ultérieur).
 
 Augmenter `@version` dans les deux fichiers, garder leurs blocs de métadonnées identiques et publier les deux fichiers ensemble sur `main`. Les deux URLs restent stables pour les copies déjà installées.
 
-Le cadre utilise une échelle uniforme au ratio 4:3. Les anciens calibrages sont agrandis une seule fois à partir de leur largeur, puis ajustables depuis le calibrage. Une cible de largeur personnalisée détermine automatiquement la hauteur aux trois quarts. Les décalages horizontal et vertical sont exprimés en pixels CSS et limités à l’espace visible. Si Safari offre moins de place, notamment avec le clavier ouvert, l’ensemble du cadre est réduit uniformément.
+Le cadre utilise une échelle uniforme au ratio 4:3. La cible par défaut est de 57 mm de large, soit 57 × 42,75 mm, la valeur la plus proche de 57 × 43 mm au ratio exact de l’écran de 320 × 240 pixels. Sur un iPhone 17 (460 ppi), cela correspond à 344 × 258 pixels CSS. Une cible de largeur personnalisée détermine automatiquement la hauteur aux trois quarts. Les décalages horizontal et vertical sont exprimés en pixels CSS et limités à l’espace visible. Si Safari offre moins de place, notamment avec le clavier ouvert, l’ensemble du cadre est réduit uniformément.
+
+À la mise à jour vers la 1.2.6.48, les réglages enregistrés sont migrés une seule fois. Un calibrage effectué pour la cible de 68 mm des versions 1.2.6.46 et 1.2.6.47 est ramené à 57 mm dans la proportion 57/68. Une cible de largeur personnalisée est conservée telle quelle. Les réglages par défaut non modifiés reprennent la nouvelle valeur par défaut. Un calibrage des versions antérieures, déjà prévu pour 57 mm, est conservé. Les décalages, l’unité d’angle, l’historique et les préférences de démonstration ne changent pas.
+
+La taille du cadre au format 57 mm est enregistrée sous une clé distincte (`atelier-revisions-iphone.display.v3`). La clé principale conserve la taille telle que la 1.2.6.47 l’avait enregistrée. Revenir à la 1.2.6.47 retrouve donc son cadre d’origine, avec l’unité d’angle, l’historique et la démonstration utilisés entre-temps. Si la 1.2.6.47 est recalibrée entre-temps, la 1.2.6.48 repart de ce nouveau calibrage.
