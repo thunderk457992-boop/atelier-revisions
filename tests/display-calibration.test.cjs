@@ -10,13 +10,38 @@ const slice = (from, to) => source.slice(source.indexOf(from), source.indexOf(to
 const layoutCode = slice('  function displayLayout(', '  function queueResize(');
 const layout = new Function('logicalWidth', 'logicalHeight', `${layoutCode}\nreturn displayLayout;`)(320, 240);
 
+const {execFileSync} = require('node:child_process');
 const constantsCode = slice('  const target = {', '  const storageKey');
-const preferencesCode = slice('  function migrateDisplaySize(', '  const settings =');
-function read(saved) {
-  const storage = {getItem: () => JSON.stringify(saved)};
+const preferencesCode = slice('  function migrateDisplaySize(', '  savePreferences();\n');
+const within = (n, a, b) => Number.isFinite(n) && n >= a && n <= b;
+const chapters = new Map([['logarithmes', {}]]);
+const mainKey = 'atelier-revisions-iphone.v1';
+const displayKey = 'atelier-revisions-iphone.display.v3';
+
+function memoryStorage(entries = {}) {
+  const data = new Map(Object.entries(entries).map(([key, value]) => [key, JSON.stringify(value)]));
+  return {
+    getItem: key => data.has(key) ? data.get(key) : null,
+    setItem: (key, value) => data.set(key, String(value)),
+    json: key => data.has(key) ? JSON.parse(data.get(key)) : null,
+  };
+}
+// Exécute le chargement puis l’enregistrement initial de la version 1.2.6.48.
+function run48(storage) {
   return new Function('localStorage', 'storageKey', 'within', 'logicalWidth', 'logicalHeight', 'mathDemoChapters',
-    `${constantsCode}\n${preferencesCode}\nreturn {preferences: loadPreferences(), defaults};`)(
-    storage, 'test', (n, a, b) => Number.isFinite(n) && n >= a && n <= b, 320, 240, new Map([['logarithmes', {}]]));
+    `${constantsCode}\n${preferencesCode}\nsavePreferences();\nreturn {preferences: settings, defaults};`)(
+    storage, mainKey, within, 320, 240, chapters);
+}
+function read(saved) {
+  return run48(memoryStorage(saved === null ? {} : {[mainKey]: saved}));
+}
+// Code de chargement réel de la 1.2.6.47, lu dans l’historique git.
+const source47 = execFileSync('git', ['show', '56f7bb5:revision-iphone.user.js'], {cwd: join(__dirname, '..'), encoding: 'utf8'});
+function run47(storage) {
+  const part = (from, to) => source47.slice(source47.indexOf(from), source47.indexOf(to));
+  return new Function('localStorage', 'storageKey', 'within', 'logicalWidth', 'logicalHeight', 'mathDemoChapters',
+    `${part('  const target = {', '  const storageKey')}\n${part('  function loadPreferences()', '  const constants =')}\nreturn settings;`)(
+    storage, mainKey, within, 320, 240, chapters);
 }
 const iPhone17PixelsPerMillimeter = 460 / 3 / 25.4;
 const close = (actual, expected, tolerance = 1e-9) =>
@@ -99,6 +124,39 @@ test('les réglages au format actuel sont stables et les valeurs invalides retom
   assert.equal(read({width: 'bad'}).preferences.width, 344);
   assert.equal(read({width: 2000, displaySizing: 3}).preferences.width, 344);
   assert.equal(read({width: 1500}).preferences.height, 1125);
+});
+
+test('retour à la 1.2.6.47 : sa taille d’origine est intacte, le reste suit', () => {
+  for (const original of [
+    {width: 408, height: 306, displaySizing: 2, targetWidth: 68, offsetX: 0, offsetY: 0},
+    {width: 420, height: 315, displaySizing: 2, targetWidth: 68, offsetX: 10, offsetY: 20},
+    {width: 370, height: 277.5, displaySizing: 2, targetWidth: 62, offsetX: -4, offsetY: 6},
+  ]) {
+    const storage = memoryStorage({[mainKey]: {...original, unit: 'RAD', history: [], mathDemoOptedOut: false,
+      mathDemoChapter: 'logarithmes'}});
+    const before = run47(memoryStorage({[mainKey]: storage.json(mainKey)}));
+    const settings48 = run48(storage).preferences;
+    assert.equal(settings48.displaySizing, 3);
+    // Utilisation de la 1.2.6.48 : nouveau calcul, unité changée.
+    const stored = storage.json(mainKey);
+    storage.setItem(mainKey, JSON.stringify({...stored, unit: 'DEG', history: [{expression: '1+1', value: 2}]}));
+    const after = run47(storage);
+    for (const key of ['width', 'height', 'targetWidth', 'offsetX', 'offsetY']) assert.equal(after[key], before[key], key);
+    assert.equal(after.unit, 'DEG');
+    assert.equal(after.history[0].value, 2);
+  }
+});
+
+test('retour à la 1.2.6.48 : son calibrage est gardé, sauf si la 1.2.6.47 a été recalibrée', () => {
+  const storage = memoryStorage({[mainKey]: {width: 408, height: 306, displaySizing: 2, targetWidth: 68}});
+  run48(storage);
+  storage.setItem(displayKey, JSON.stringify({...storage.json(displayKey), width: 360, height: 270}));
+  run47(storage); // simple lancement de la 1.2.6.47, sans recalibrage
+  assert.equal(run48(storage).preferences.width, 360);
+  const main = storage.json(mainKey);
+  storage.setItem(mainKey, JSON.stringify({...main, width: 420, height: 315})); // recalibrage en 1.2.6.47
+  run47(storage);
+  assert.equal(run48(storage).preferences.width, 420 * 57 / 68);
 });
 
 test('versions et URL de mise à jour cohérentes', () => {

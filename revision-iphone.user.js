@@ -78,17 +78,49 @@
     return { width: saved.width, targetWidth: target.width };
   }
 
+  // La taille du cadre au format 57 mm est enregistrée à part. La clé principale garde la taille
+  // telle que les versions 1.2.6.47 et antérieures l’ont écrite, ce qui permet d’y revenir sans perte.
+  const displayStorageKey = 'atelier-revisions-iphone.display.v3';
+  const legacySizeFields = ['width', 'height', 'displaySizing', 'targetWidth', 'offsetX', 'offsetY'];
+  const pickLegacySize = saved => Object.fromEntries(legacySizeFields
+    .filter(key => saved?.[key] !== undefined).map(key => [key, saved[key]]));
+  // Deux tailles enregistrées sont équivalentes si elles donnent le même cadre une fois migrées.
+  function sameLegacySize(a, b) {
+    const effective = saved => ({...migrateDisplaySize(saved ?? {}),
+      offsetX: within(saved?.offsetX, -1200, 1200) ? saved.offsetX : 0,
+      offsetY: within(saved?.offsetY, 0, 1200) ? saved.offsetY : 0});
+    const x = effective(a);
+    const y = effective(b);
+    return Math.abs(x.width - y.width) < 0.01 && x.targetWidth === y.targetWidth &&
+      x.offsetX === y.offsetX && x.offsetY === y.offsetY;
+  }
+  let legacySize = {};
+
+  function readStored(key) {
+    try {
+      const value = JSON.parse(localStorage.getItem(key));
+      return value && typeof value === 'object' ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
   function loadPreferences() {
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey)) ?? {};
-      const size = migrateDisplaySize(saved);
+      const saved = readStored(storageKey) ?? {};
+      legacySize = pickLegacySize(saved);
+      // Si une version antérieure a modifié sa taille depuis, la migration repart de cette taille.
+      const display = readStored(displayStorageKey);
+      const sizing = display?.displaySizing === displaySizingVersion && sameLegacySize(display.source, saved)
+        ? display : saved;
+      const size = migrateDisplaySize(sizing);
       return {
         width: size.width,
         height: size.width * logicalHeight / logicalWidth,
         displaySizing: displaySizingVersion,
         targetWidth: size.targetWidth,
-        offsetX: within(saved.offsetX, -1200, 1200) ? saved.offsetX : 0,
-        offsetY: within(saved.offsetY, 0, 1200) ? saved.offsetY : 0,
+        offsetX: within(sizing.offsetX, -1200, 1200) ? sizing.offsetX : 0,
+        offsetY: within(sizing.offsetY, 0, 1200) ? sizing.offsetY : 0,
         unit: saved.unit === 'DEG' ? 'DEG' : defaults.unit,
         history: Array.isArray(saved.history) ? saved.history.filter(row =>
           row && typeof row.expression === 'string' && Number.isFinite(row.value)).slice(0, 60) : [],
@@ -102,8 +134,16 @@
 
   const settings = loadPreferences();
   function savePreferences() {
+    const {width, height, displaySizing, targetWidth, offsetX, offsetY, ...shared} = settings;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({...settings, mathDemoOptedOut: !settings.mathDemoEnabled}));
+      localStorage.setItem(displayStorageKey, JSON.stringify(
+        {width, height, displaySizing, targetWidth, offsetX, offsetY, source: legacySize}));
+    } catch {
+      // Le mode Révisions continue avec les réglages en mémoire.
+    }
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(
+        {...shared, ...legacySize, mathDemoOptedOut: !settings.mathDemoEnabled}));
     } catch {
       // Le mode Révisions continue avec les réglages en mémoire.
     }
